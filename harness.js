@@ -17,6 +17,7 @@ import * as P2 from 'papercraft/lib/paperkit-2d.js';
 import { paperTextures, paperMaterial, makeCard, crossCard, WalkField, fitShadow, hinge, paperLights, enableSoftShadows, PaperPost, PAPER_LIGHT, setPrintScale, cardClips } from 'papercraft/lib/paperkit-3d.js';
 import { PaperSound, FLAP, hashSeed, renderOffline, encodeWav16 } from 'papercraft/lib/paper-sound.js';
 import { windSway } from 'papercraft/lib/paper-motion.js';
+import { batchCardShadows, createLiveQuality } from 'papercraft/lib/live-quality.js';
 
 /** Measured light sets of the example world. The prints never change: only light, shadow tint, haze and grade. Night
  *  keeps every piece readable in its own printed colours under an even pale-blue moon (warm windows and lamp pools
@@ -88,7 +89,7 @@ export const MOODS = {
  */
 export function createHarness({ bounds = { x0: -64, x1: 64, z0: -62, z1: 38 }, ground = '#d9d2c2', view: view0 = {}, testView = { dist: 38, target: [3, 1.5, -6] },
   heroHeight = 3.6, light = {}, lens = {}, walk: walkOpts = { step: 0.75, radius: 0.6 }, moods = MOODS, play = false, focus = null, mood = null, stock = '#f7f0e2', walkArea = null, camBox = null,
-  size = null, aspect = null, subject = null, rotate = false, autoOpen = true, flapVoicing = null, roam = false, crossTurn = 24 } = {}) {
+  size = null, aspect = null, subject = null, rotate = false, autoOpen = true, flapVoicing = null, roam = false, crossTurn = 24, interactive = false } = {}) {
   const T0 = performance.now();
   // print costs by the scene line that asked for them: __papercraft.printStats() (and a console line when the build is
   // slow) says which pieces to print smaller (popup res), share (one print, many cards) or cut
@@ -496,6 +497,7 @@ export function createHarness({ bounds = { x0: -64, x1: 64, z0: -62, z1: 38 }, g
     // key from the side, ~55 deg off the camera axis and ~45 deg up: faces stay lit, shadows fall sideways where the
     // camera sees them (a key from behind the camera hides every shadow)
     const lights = paperLights(scene, L);
+    if (interactive) batchCardShadows(H, lights.key);
     PAPER_LIGHT.leak.value.set(L.leak);      // the world's shadow colour (light.leak), more saturated than the ground, never grey (default: a warm ground's day amber; other light: assets/lights.json)
     enableSoftShadows(lights.key, { softness: L.softness, maxPenumbra: L.maxPenumbra });
     const post = new PaperPost(renderer, scene, camera, { haze: '#d8bf8e', hazeStart: 34, hazeEnd: 95, hazeAmount: 0.3, focusBand: 0.3, ramp: 0.3, maxBlur: 18,
@@ -855,10 +857,19 @@ export function createHarness({ bounds = { x0: -64, x1: 64, z0: -62, z1: 38 }, g
     }
     // the frame: drawing size and letterbox, the lens for its shape (the short side keeps it), the overview swung toward
     // the subject, the follow offset, and the lens's blur band
+    const adaptive = interactive && !SIZE && !flags.TEST && !flags.DIAG &&
+      !Q.has('capture') && !Q.has('ss') && Q.get('quality') !== 'original';
+    let quality, nativeRatio;
+    function setResolution(ratio) {
+      if (renderer.getPixelRatio() === ratio) return;
+      renderer.setDrawingBufferSize(frame.w, frame.h, ratio);
+      post.setSize(frame.w, frame.h);
+    }
     function resize() {
       const b = frameBox(), el = renderer.domElement;
-      renderer.setPixelRatio(b.pr);
-      renderer.setSize(b.w, b.h, false);
+      nativeRatio = b.pr;
+      quality = adaptive ? createLiveQuality(Math.min(b.w, b.h) * b.pr) : null;
+      renderer.setDrawingBufferSize(b.w, b.h, b.pr);
       Object.assign(el.style, { position: 'absolute', width: b.cw + 'px', height: b.ch + 'px', left: (innerWidth - b.cw) / 2 + 'px', top: (innerHeight - b.ch) / 2 + 'px' });
       const L = lensFor(b.w / b.h), shape = Math.abs(L.aspect - LENS.aspect) > 1e-3;
       LENS = L; camera.aspect = L.aspect; camera.fov = L.fovY; camera.updateProjectionMatrix();
@@ -885,7 +896,34 @@ export function createHarness({ bounds = { x0: -64, x1: 64, z0: -62, z1: 38 }, g
       camera.updateMatrixWorld();
     }
     let last = performance.now(), auto = true;
-    renderer.setAnimationLoop((now) => { if (!auto) return; step(Math.min(0.05, Math.max(0, (now - last) / 1000))); last = now; render(); }); // dt clamped to [0, 50 ms]
+    const previous = new THREE.Vector3();
+    addEventListener('visibilitychange', () => { last = performance.now(); quality?.reset(); });
+    renderer.setAnimationLoop((now) => {
+      if (!auto || document.hidden) return;
+      const ms = now - last;
+      last = now;
+      previous.copy(camera.position);
+      step(Math.min(0.05, Math.max(0, ms / 1000)));
+      if (quality) {
+        quality.sample(ms, previous.distanceToSquared(camera.position) > 0.0001);
+        setResolution(nativeRatio * quality.scale());
+      }
+      render();
+    });
+    // Photograph this exact pose at full quality without advancing the clock
+    // or overriding window.devicePixelRatio. Always restore the live buffer.
+    H.photo = (ratio) => {
+      const live = renderer.getPixelRatio();
+      const photo = SIZE ? nativeRatio : Math.max(nativeRatio, ratio);
+      try {
+        setResolution(photo);
+        render();
+        return renderer.domElement.toDataURL('image/png');
+      } finally {
+        if (live !== photo) { setResolution(live); render(); }
+        last = performance.now();
+      }
+    };
     function restart() { // a full reset: hinges flat, the hero back at his start, the camera on its first view
       time = 0; flapEvents.length = 0; for (const h of hinges) h.reset(0);
       for (const c of H.cues) c.done = false;
@@ -999,7 +1037,7 @@ export function createHarness({ bounds = { x0: -64, x1: 64, z0: -62, z1: 38 }, g
       },
       /** Density check: standing cards whose origin is in the frame now (the source game's gameplay frames: ~270-320). */
       cards() { scene.updateMatrixWorld(true); let n = 0; const v = new THREE.Vector3();
-        scene.traverse((o) => { if (!o.isMesh || o.isInstancedMesh || !o.visible) return; for (let q = o; q; q = q.parent) if (q.name === 'life') return;
+        scene.traverse((o) => { if (!o.isMesh || o.isInstancedMesh || !o.visible || !o.layers.test(camera.layers)) return; for (let q = o; q; q = q.parent) if (q.name === 'life') return;
           if (o.geometry && o.geometry.type === 'PlaneGeometry' && o.parent === scene) return;   // the ground sheets
           v.setFromMatrixPosition(o.matrixWorld).project(camera); if (Math.abs(v.x) < 1 && Math.abs(v.y) < 1 && v.z < 1) n++; });
         return n; } };

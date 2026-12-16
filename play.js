@@ -20,6 +20,7 @@ const $ = (id) => document.getElementById(id);
 // evening: the harness's measured dusk light, a touch brighter so the snow keeps its pink
 const EVE = { ...MOODS.dusk, ki: 3.0, post: { ...MOODS.dusk.post, exposure: 0.98, hazeAmount: 0.32 } };
 const H = createHarness({
+  interactive: true,
   ground: C.snow, stock: '#eef1f6', bounds: { x0: -64, x1: 64, z0: -62, z1: 38 },
   view: { pitch: 47, dist: 66, target: [-1, 1.5, -7], fov: 26 }, testView: { dist: 40, target: [1.6, 2.6, -5.2] },
   light: { key: '#fff0dc', keyIntensity: 3.15, fill: '#c4bfe6', fillIntensity: 0.72, leak: '#8579b4', sky: '#fff6f2', ground: '#b3a4c2', skyIntensity: 0.42 },
@@ -710,18 +711,7 @@ function setWorkshop(on, fig = null) {
 function setPhoto(on) { photoMode = on; document.body.classList.toggle('photo', on); $('photoBar').classList.toggle('hidden', !on); if (on) { selectFig(null); setWorkshop(false); } }
 function shoot() {
   const fl = $('flash'); fl.classList.remove('go'); void fl.offsetWidth; fl.classList.add('go');
-  const dpr0 = window.devicePixelRatio, want = clamp(2880 / canvas.clientWidth, 1, 2), hi = want > dpr0 + 0.01;
-  const d0 = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio');
-  let url;
-  try {
-    // one frame at a higher pixel ratio, then back
-    if (hi) { Object.defineProperty(window, 'devicePixelRatio', { configurable: true, get: () => want }); dispatchEvent(new Event('resize')); }
-    window.__papercraft.step(0.0001);
-    url = canvas.toDataURL('image/png');
-  } finally {
-    if (hi) { if (d0) Object.defineProperty(window, 'devicePixelRatio', d0); else delete window.devicePixelRatio; dispatchEvent(new Event('resize')); }
-    window.__papercraft.resume();
-  }
+  const url = H.photo(clamp(2880 / canvas.clientWidth, 1, 2));
   state.tasks.photos++; checkTasks(); save();
   compose(url);
 }
