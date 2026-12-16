@@ -82,7 +82,7 @@ export function giftBox(H, x, z, { w = 1.4, h = 1.1, wrap, lid, bow = null, yaw 
 }
 
 // ------------------------------------------------------------------------------------------------ 纸艺主角 (paper model)
-export function buildPaper(H, { x, z, yaw = 0, scale = 1.1 }) {
+export function buildPaper(H, { x, z, yaw = 0, scale = 1.1, flat = false }) {
   const T = 0.08, GAP = 0.012, PROFILE = -PI / 2, o = H.cardOpts(x, z, scale, null, 1.6), paper = H.paper;
   const card = (pts, paint, extra = {}) => makeCard(pts, { ...o, paper, paint, thickness: T, back: 'mirror', ...extra });
   const behind = (m, x1, z0) => { m.rotation.y = PROFILE; m.position.set(0, 0, z0 - T / 2 - GAP - x1); return m; };
@@ -92,6 +92,7 @@ export function buildPaper(H, { x, z, yaw = 0, scale = 1.1 }) {
   const legPiece = P2.drawnPiece((g, ink) => { g.fillStyle = ink(C.white); D.rect(g, -0.17, 0.12, 0.34, 0.52, 0.1); D.rect(g, -0.21, 0, 0.42, 0.24, 0.1); }, { w: 0.56, h: 0.7, res: 120, name: 'leg' });
   for (const sx of [-0.27, 0.27]) {
     const f = card(legPiece[0], legPiece[1], { seed: 3 }); f.position.set(sx, 0, -0.12);
+    if (flat) { f.position.z = -0.04; node.add(f); continue; }
     const s = behind(card(legPiece[0], legPiece[1], { seed: 4 }), 0.21, -0.12); s.position.x = sx;
     node.add(f, s);
   }
@@ -103,7 +104,8 @@ export function buildPaper(H, { x, z, yaw = 0, scale = 1.1 }) {
     g.fillStyle = ink(C.gold, 'print'); for (const y of [1.36, 1.12, 0.88]) D.ell(g, 0, y, 0.06, 0.06);
   }, { w: 1.3, h: 1.95, res: 120, name: 'dress' });
   const sidePiece = P2.drawnPiece((g, ink) => { g.fillStyle = ink(C.red); D.poly(g, roundPoly([[-0.3, 1.86], [0.3, 1.86], [0.36, 0.5], [-0.36, 0.5]], 0.07)); g.fillStyle = ink(C.white); D.rect(g, -0.35, 0.5, 0.7, 0.2, 0.07); }, { w: 0.9, h: 1.95, res: 120, name: 'dress side' });
-  node.add(card(dressPiece[0], dressPiece[1], { seed: 5 }), behind(card(sidePiece[0], sidePiece[1], { seed: 6 }), 0.36, 0));
+  node.add(card(dressPiece[0], dressPiece[1], { seed: 5 }));
+  if (!flat) node.add(behind(card(sidePiece[0], sidePiece[1], { seed: 6 }), 0.36, 0));
 
   // head: front card, profile card, bow card in front of her left ear (the viewer's right)
   const head = new THREE.Group(); head.position.set(0, 1.7, 0);
@@ -125,7 +127,9 @@ export function buildPaper(H, { x, z, yaw = 0, scale = 1.1 }) {
   const bowP = bowPiece(C.red, C.redDark);
   const bow = card(bowP[0], bowP[1], { seed: 9 }); bow.position.set(0.62, 1.05, 0.3 + T + 0.05);
   const hf = card(headPts, headPaint, { seed: 7 }); hf.position.z = 0.3;
-  head.add(hf, behind(card(headSidePts, headSidePaint, { seed: 8 }), 0.5, 0.3), bow);
+  if (flat) { hf.position.z = 0.05; bow.position.z = 0.14; }
+  else head.add(behind(card(headSidePts, headSidePaint, { seed: 8 }), 0.5, 0.3));
+  head.add(hf, bow);
   node.add(head);
 
   // arms on shoulder pivots (beside the dress, slightly in front)
@@ -133,6 +137,7 @@ export function buildPaper(H, { x, z, yaw = 0, scale = 1.1 }) {
   const arms = [-1, 1].map((s) => {
     const sh = new THREE.Group();
     const f = card(armPiece[0], armPiece[1], { seed: 10 }); f.position.y = -0.82;
+    if (flat) { sh.add(f); sh.position.set(s * 0.582, 1.62, 0.06); node.add(sh); return sh; }
     const sd = behind(card(armPiece[0], armPiece[1], { seed: 11 }), 0.17, 0); sd.position.y = -0.82;
     sh.add(f, sd); sh.position.set(s * 0.582, 1.62, 0.22); node.add(sh);
     return sh;
@@ -153,7 +158,7 @@ export function starPiece(R = 0.36) {
   };
   return [pts, paint];
 }
-export function buildHeroGift(H, { x, z, yaw = 0, scale = 1 }) {
+export function buildHeroGift(H, { x, z, yaw = 0, scale = 1, single = false }) {
   const W = 1.8, Dp = 2.0, Hh = 1.15, T = 0.08, o = H.cardOpts(x, z, 1, null, 1.6), paper = H.paper;
   const root = new THREE.Group();
   const tissue = (P) => { P.fill('#f7e3e6'); P.draw((g) => { g.strokeStyle = rgba(C.pinkDeep, 0.35); g.lineWidth = 0.05; const b = P.box; for (let y = b.y0 + 0.2; y < b.y1; y += 0.32) { g.beginPath(); g.moveTo(b.x0, y); g.lineTo(b.x1, y); g.stroke(); } }); };
@@ -169,20 +174,20 @@ export function buildHeroGift(H, { x, z, yaw = 0, scale = 1 }) {
     return { walls, floor, lidC, lidH, y, zc, w, d, h, floorY: y + h * 0.3 };
   };
   const b1 = box(W, Dp, Hh, 0, 0, C.cream, 'stars', C.red, C.red, 0.3, 41);
-  const b2 = box(1.2, 1.3, 0.7, b1.floorY, 0.05, C.teal, 'dots', C.cream, C.gold, 0.22, 43);
-  const b3 = box(0.78, 0.84, 0.36, b2.floorY, 0.05, C.pink, 'stars', C.white, C.cream, 0.16, 47);
+  const b2 = single ? b1 : box(1.2, 1.3, 0.7, b1.floorY, 0.05, C.teal, 'dots', C.cream, C.gold, 0.22, 43);
+  const b3 = single ? b1 : box(0.78, 0.84, 0.36, b2.floorY, 0.05, C.pink, 'stars', C.white, C.cream, 0.16, 47);
   const bowP = bowPiece(C.red, C.redDark);
   const bow = makeCard(bowP[0], { ...o, paper, thickness: T, back: 'mirror', paint: bowP[1] });
   bow.position.set(0, (W + 0.1) / 2 - 0.25, T / 2 + 0.03); b1.lidC.add(bow);
   // the surprise: a little star that lies in the tissue and springs up; later it leaves the box and flies to the treetop
-  const sp = starPiece(0.42);
+  const sp = starPiece(single ? 0.73 : 0.42);
   const starC = makeCard(sp[0], { ...o, paper, thickness: 0.06, back: 'mirror', paint: sp[1] });
-  const STAR_OFF = 0.52;
+  const STAR_OFF = single ? 0.97 : 0.52;
   starC.position.set(0, STAR_OFF, 0);
   const starH = hinge(starC, { at: new THREE.Vector3(0, b3.floorY + 0.06, b3.zc - b3.d / 2 + 0.08), yaw: 0, flat: PI / 2 - 0.01, rest: 0, open: 0, spring: new FlapSpring({ p: 0, size: 0.3 }) });
   root.add(starH.group);
   const h = H.popup(null, null, { node: root, height: 1.8, x, z, yaw, scale });
-  return { h, root, boxes: [b1, b2, b3], lids: [b1.lidH, b2.lidH, b3.lidH], starH, starC, STAR_OFF };
+  return { h, root, boxes: single ? [b1] : [b1, b2, b3], lids: single ? [b1.lidH] : [b1.lidH, b2.lidH, b3.lidH], starH, starC, STAR_OFF };
 }
 
 // a signboard that stands in the square: 圣诞快乐
@@ -221,9 +226,19 @@ export function treeGeom(seed = 3, bare = false) {
     const sc = Math.max(3, Math.round((wb * 2) / 1.5)), s = Math.min(0.5, step * 0.2), pts = [];
     for (let k = 0; k < sc; k++) for (let j = k ? 1 : 0; j <= 6; j++) { const f = j / 6; pts.push([-wb + (k + f) * ((2 * wb) / sc), yb - s * Math.sqrt(Math.max(0, 1 - (2 * f - 1) ** 2))]); }
     for (let j = 1; j <= 6; j++) { const t = j / 6; pts.push([lerp(wb, wt, t) + 0.12 * wb * Math.sin(PI * t), lerp(yb, yt, t)]); }
-    for (let j = 1; j < 6; j++) { const t = j / 6; pts.push([-lerp(wb, wt, t) - 0.12 * wb * Math.sin(PI * t), lerp(yt, yb, t)]); }
+    // Close the crown across its full width and retrace the opposite slope in reverse.
+    pts.push([-wt, yt]);
+    for (let j = 1; j < 6; j++) { const t = j / 6; pts.push([-lerp(wt, wb, t) - 0.12 * wb * Math.sin(PI * t), lerp(yt, yb, t)]); }
     tiers.push({ pts, yb, yt, wb, wt, s, i });
   }
+  // Keep the printed cord and the night lights on the very same curve.
+  const strings = tiers.map(({ yb, wb, i }) => {
+    const n = Math.max(2, Math.ceil(wb * 1.18)), width = wb * (i === 5 ? 0.55 : 0.72);
+    return Array.from({ length: 2 * n + 1 }, (_, k) => {
+      const t = (k - n) / n;
+      return [width * t, yb + 0.52 + t * t * Math.min(0.65, width * 0.22)];
+    });
+  });
   const star = roundPoly(starPts(0, tip + 0.72, 1.32, 0.66), 0.2), starIn = roundPoly(starPts(0, tip + 0.72, 0.78, 0.4), 0.12);
   const trunk = P2.shape.rect(1.5, trunkH + 0.8);
   const pts = P2.shape.fromDrawing((g) => { fillPoly(g, trunk); for (const t of tiers) fillPoly(g, t.pts); if (!bare) fillPoly(g, star); }, { w: 11.4, h: bare ? 14.9 : 17.4, res: 40, name: bare ? 'bare tree' : 'grand tree' });
@@ -243,6 +258,15 @@ export function treeGeom(seed = 3, bare = false) {
           g.stroke();
         }
         g.restore();
+      });
+      if (bare) P.draw(g => {
+        g.beginPath();
+        for (const [x,y] of strings[i]) g.lineTo(x,y);
+        g.lineWidth = 0.043; g.strokeStyle = '#bc9558'; g.stroke();
+        for (const [x,y] of strings[i]) {
+          g.fillStyle = '#f6d599'; circ(g,x,y,0.086);
+          g.fillStyle = '#fff5df'; circ(g,x-0.015,y+0.014,0.043);
+        }
       });
       if (!bare) {
       const yTop = i < n - 1 ? tiers[i + 1].yb - tiers[i + 1].s - 0.16 : tip - 1.15;
@@ -278,7 +302,7 @@ export function treeGeom(seed = 3, bare = false) {
     }
     grain(P);
   };
-  return { pts, paint, tiers, tip, trunkH, n };
+  return { pts, paint, tiers, tip, trunkH, n, strings };
 }
 export function grandTree(H, x, z, seed = 3) {
   const g = treeGeom(seed), phi = Math.atan2(H.camera.position.x - x, H.camera.position.z - z), glow = [];

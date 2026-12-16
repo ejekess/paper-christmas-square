@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>纸艺圣诞广场 · 互动版</title>
 <style>
   :root { --paper: #fbf6ea; --paper2: #f4ecd9; --ink: #35222b; --red: #c6382f; --red2: #9e2b29; --gold: #e3ae45; --pine: #2f5f48; --line: rgba(53, 34, 43, .14); --shadow: 0 8px 22px rgba(60, 40, 70, .2); }
@@ -99,6 +99,60 @@
   #help kbd { background: #fff; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 6px; padding: 0 6px; font: inherit; font-size: 12.5px; }
   #help .row { margin-top: 12px; }
   #loading { position: absolute; inset: 0; display: grid; place-items: center; background: #dcd6e6; color: var(--red2); font-size: 18px; font-weight: 700; letter-spacing: 3px; z-index: 50; }
+  body > canvas { touch-action: none; -webkit-touch-callout: none; }
+  #btnTasks, #btnMore, #trayItems:empty { display: none; }
+  #topbar { z-index: 6; }
+  @media (min-width: 1231px) and (max-width: 1440px) { .btns button { padding-inline: 10px; } }
+  #toast { width: max-content; max-width: 92vw; }
+  #toast:not(.show) { visibility: hidden; }
+  #workshop { z-index: 5; }
+  .modal .box { overflow-y: auto; }
+  .modal .row { flex-shrink: 0; }
+  @media (max-width: 1230px), (max-height: 630px) {
+    :root { --head: max(8px,env(safe-area-inset-top)); --foot: max(8px,env(safe-area-inset-bottom)); }
+    #topbar { top: var(--head); left: max(8px,env(safe-area-inset-left)); right: max(8px,env(safe-area-inset-right)); }
+    .brand, .btns button, #tasks { display: none; }
+    #btnMore, #btnNight, #btnPhoto, #btnUp { display: block; }
+    .btns.expanded #btnTasks { display: block; }
+    .btns { max-width: 100%; gap: 5px; }
+    .btns button { padding: 5px clamp(8px,2.6vw,15px); min-height: 40px; font-size: 13px; }
+    #btnMore { order: 10; }
+    .btns.expanded { width: min(370px,100%); background: var(--paper); padding: 10px; border-radius: 18px; box-shadow: var(--shadow); }
+    .btns.expanded button { display: block; flex: 1; }
+    #tasks.open { display: block; left: auto; right: 10px; top: calc(var(--head) + 50px); max-height: calc(100dvh - 75px); overflow: auto; z-index: 4; }
+    #tray { width: min(620px,calc(100vw - 16px)); bottom: var(--foot); padding: 8px 13px; }
+    .tray-head { margin: 0; }
+    #trayEmpty { padding: 2px 0; font-size: 12px; }
+    #trayItems { min-height: 0; padding: 7px 4px 2px; }
+    .chip { width: 48px; height: 48px; touch-action: pan-x; }
+    .chip canvas { width: 38px; height: 38px; }
+    #figbar { bottom: calc(var(--foot) + 108px); max-width: 96vw; width: max-content; padding: 8px; flex-wrap: wrap; gap: 4px; justify-content: center; }
+    #figbar b, #photoBar span, .ws-head span { display: none; }
+    #figbar button { font-size: 12px; padding: 6px 9px; min-height: 36px; }
+    #workshop { width: min(395px,calc(100vw - 16px)); max-height: calc(100dvh - var(--head) - var(--foot) - 55px); top: calc(var(--head) + 48px); right: 8px; padding: 12px; overflow-y: auto; gap: 6px; }
+    .ws-body { flex: none; gap: 6px; }
+    .ws-preview { width: 32%; height: 219px; }
+    .ws-preview canvas { max-width: 96%; max-height: 208px; }
+    .ws-tabs { gap: 3px; }
+    .ws-tabs button { padding: 5px 7px; }
+    .ws-opts { max-height: 155px; }
+    .opt canvas { width: 36px; height: 62px; }
+    #photoBar { bottom: var(--foot); }
+    #toast { width: max-content; max-width: 94vw; top: auto; bottom: calc(var(--foot) + 115px); white-space: normal; z-index: 3; text-align: center; }
+    #help .box { max-width: min(540px,94vw); max-height: 90dvh; font-size: 13px; }
+    #help .row { margin-top: 0; }
+    .modal .box img { object-fit: contain; }
+  }
+  @media (max-height: 480px) {
+    #tray { left: max(8px,env(safe-area-inset-left)); transform: none; width: min(360px,58vw); padding: 6px 10px; }
+    .tray-head, #trayEmpty { display: none !important; }
+    #tray:not(:has(.chip)) { display: none; }
+    #figbar { bottom: calc(var(--foot) + 76px); }
+    #workshop { top: var(--head); max-height: calc(100dvh - var(--head) - var(--foot)); z-index: 9; }
+    .ws-preview { height: 158px; }
+    .ws-preview canvas { max-height: 150px; }
+    .ws-opts { max-height: 98px; }
+  }
 </style>
 <script type="importmap">
 { "imports": { "three": "./vendor/three/three.module.js", "papercraft/": "./" } }
@@ -112,10 +166,14 @@
       <button id="btnUp" title="让所有纸件立起来">全部立起</button>
       <button id="btnDown" title="把所有纸件放倒">全部放倒</button>
       <button id="btnEve" title="切换白天 / 傍晚">傍晚</button>
+      <button id="btnNight" title="切换白天和雪夜">夜晚</button>
+      <button id="btnLights" title="切换树灯颜色">彩灯 · 缤纷</button>
       <button id="btnMusic">配乐：关</button>
       <button id="btnWorkshop">小人工坊</button>
       <button id="btnPhoto" class="primary">合影</button>
       <button id="btnHelp">玩法</button>
+      <button id="btnTasks">小任务</button>
+      <button id="btnMore" aria-expanded="false">更多</button>
       <button id="btnReset" title="清空进度，回到最初的纸页">重置</button>
     </div>
   </div>
@@ -134,6 +192,7 @@
     <button id="figL">↺ 左转</button><button id="figR">右转 ↻</button>
     <button id="figUp">放大</button><button id="figDn">缩小</button>
     <button id="figFace">面向镜头</button>
+    <button id="figFold">放倒</button>
     <button id="figEdit">编辑</button>
     <button id="figDel">删除</button>
   </div>
@@ -151,7 +210,7 @@
   </div>
 
   <div id="tray" class="card">
-    <div class="tray-head"><b>收纳盒</b><span>按住装饰品拖到圣诞树上；拖出树外就收回来</span></div>
+    <div class="tray-head"><b>收纳盒</b><span>向上拖到树上 · 拖出树外收回</span></div>
     <div id="trayItems"></div>
     <div id="trayEmpty">还是空的。去雪地上捡小装饰品，或者打开礼物盒看看。</div>
   </div>
@@ -174,11 +233,12 @@
     <div class="box card">
       <h2>纸艺圣诞广场</h2>
       <ol>
-        <li><b>立起来</b>：纸件都平躺着，点一下就立起来，再点一下放倒。</li>
-        <li><b>开礼物</b>：点礼物盒开盖，里面的东西会弹出来，再点一下收进收纳盒。最大的那份礼物要一层层打开。</li>
-        <li><b>装饰圣诞树</b>：雪地上散着 44 件小装饰品，点一下捡起；从收纳盒里按住拖到树上，松手就挂上。树上的可以再拖动，拖出树外收回。</li>
+        <li><b>立起来</b>：轻点纸件让它立起，再点一下放倒。</li>
+        <li><b>开礼物</b>：点礼物盒开盖，里面的东西会弹出来，再点一下收进收纳盒。最大礼盒里藏着唯一的树顶星。</li>
+        <li><b>装饰圣诞树</b>：雪地里藏着小装饰品，点一下捡起；从收纳盒里按住拖到树上，松手就挂上。树上的可以再拖动，拖出树外收回。轻点收纳盒里的树顶星也可以直接挂好。</li>
+        <li><b>圣诞夜</b>：切到夜晚，点「彩灯」选择缤纷、暖金或冰晶灯串。</li>
         <li><b>拼小人</b>：打开「小人工坊」，用头、帽子、五官、身体、手臂、配饰和纸色拼一个纸人，放到广场上，可以拖动、转方向、放大缩小。</li>
-        <li><b>转视角</b>：在空白处按住左键拖动旋转，滚轮缩放，按住右键（或 <kbd>Shift</kbd>）拖动平移。</li>
+        <li><b>转视角</b>：手机上单指拖动旋转，双指缩放或平移。电脑上按住左键拖动旋转，滚轮缩放，按住右键（或 <kbd>Shift</kbd>）拖动平移。</li>
         <li><b>合影</b>：点「合影」隐藏界面，摆好角度按快门，保存图片。</li>
       </ol>
       <div class="row"><button id="helpOk" class="primary">开始</button></div>

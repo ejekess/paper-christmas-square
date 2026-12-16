@@ -8,6 +8,8 @@ import { createLife } from './lib/paper-life.js';
 import { FlapSpring, polarCameraPos } from './lib/paper-motion.js';
 import { createHarness, MOODS } from './harness.js';
 import { FeltPianoPlayer } from './lib/paper-music.js';
+import { winterGuest } from './winter-guest.js';
+import { decorateTree, lightModes, starGlow, makeCelebration } from './festive.js';
 import * as K from './pieces.js';
 import { ORNAMENTS, ORNAMENT_IDS, GROUND_KINDS, GIFT_KINDS, ornamentIcon } from './ornaments.js';
 import { GROUPS, DEFAULT_FIGURE, figurePiece, figureIcon } from './figure.js';
@@ -19,13 +21,15 @@ const $ = (id) => document.getElementById(id);
 // ------------------------------------------------------------------------------------------------ harness
 // evening: the harness's measured dusk light, a touch brighter so the snow keeps its pink
 const EVE = { ...MOODS.dusk, ki: 3.0, post: { ...MOODS.dusk.post, exposure: 0.98, hazeAmount: 0.32 } };
+const NIGHT = { ...MOODS.night, ki: 1.26, lamp: 7, glow: 2.4,
+  post: { ...MOODS.night.post, hazeStart: 34, hazeEnd: 116, hazeAmount: 0.5, exposure: 0.85, vignette: 0.2 } };
 const H = createHarness({
   interactive: true,
   ground: C.snow, stock: '#eef1f6', bounds: { x0: -64, x1: 64, z0: -62, z1: 38 },
   view: { pitch: 47, dist: 66, target: [-1, 1.5, -7], fov: 26 }, testView: { dist: 40, target: [1.6, 2.6, -5.2] },
   light: { key: '#fff0dc', keyIntensity: 3.15, fill: '#c4bfe6', fillIntensity: 0.72, leak: '#8579b4', sky: '#fff6f2', ground: '#b3a4c2', skyIntensity: 0.42 },
   lens: { haze: '#d6cde0', hazeStart: 44, hazeEnd: 120, hazeAmount: 0.2, tint: [1.03, 0.99, 0.985], saturation: 1.0, greenDesat: 0.2, exposure: 0.9, contrast: 1.1, vignette: 0.05 },
-  moods: { ...MOODS, eve: EVE }, autoOpen: false, roam: true, crossTurn: 40, heroHeight: 5.6,
+  moods: { ...MOODS, eve: EVE, night: NIGHT }, autoOpen: false, roam: true, crossTurn: 40, heroHeight: 5.6,
 });
 const { flags } = H;
 const TEST = flags.TEST;
@@ -33,16 +37,21 @@ const yawTo = (x, z, off = 0) => Math.atan2(H.camera.position.x - x, H.camera.po
 
 // ------------------------------------------------------------------------------------------------ saved progress
 const SAVE_KEY = 'paper-christmas-play-v1';
-const state = { inv: {}, tree: [], taken: {}, gifts: {}, hero: 0, figs: [], topper: false, eve: false, tasks: { raised: 0, gifts: 0, photos: 0 }, done: {}, cam: null, music: false, helped: false };
+const state = { inv: {}, tree: [], taken: {}, gifts: {}, hero: 0, night: false, lights: 0, figs: [], topper: false, eve: false, tasks: { raised: 0, gifts: 0, photos: 0 }, done: {}, cam: null, music: false, helped: false };
 let hasSave = false;
 try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s && s.v === 1) { Object.assign(state, s); hasSave = true; } } catch (e) { /* no save yet */ }
+// Preserve the old nested-box save and replace duplicate stars with icicles.
+if (state.inv.star) { state.inv.ice = (state.inv.ice || 0) + state.inv.star; delete state.inv.star; }
+for (const rec of state.tree) if (rec.kind === 'star') rec.kind = 'ice';
+state.inv.topstar = state.topper ? 0 : (state.inv.topstar || state.hero >= 5) ? 1 : 0;
+state.hero = state.topper || state.inv.topstar ? 5 : state.hero ? 4 : 0;
 state.music = false;   // browsers only start audio after a click, so every visit begins with the music off
 let saveT = 0;
 const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 1, ...state })); } catch (e) { /* storage unavailable */ } }, 200); };
 
 // ------------------------------------------------------------------------------------------------ picking helpers
 const pickables = [];
-const addPick = (obj, data) => obj.traverse((o) => { if (o.isMesh) { Object.assign(o.userData, data); pickables.push(o); } });
+const addPick = (obj, data) => obj.traverse((o) => { if (o.isMesh) { Object.assign(o.userData, data); if (!pickables.includes(o)) pickables.push(o); } });
 const dropPick = (obj) => obj.traverse((o) => { const i = pickables.indexOf(o); if (i >= 0) pickables.splice(i, 1); });
 
 // one print per kind, stamped on every card of that kind
@@ -94,40 +103,41 @@ H.printGround((t) => {
 
 // ------------------------------------------------------------------------------------------------ the world
 const label = (h, text) => { h.label = text; return h; };
-const paper = label(buildPaper(H, { x: GUEST.x, z: GUEST.z, yaw: 0.1, scale: 1.6 }).h, '纸艺主角');
-const hero = buildHeroGift(H, { x: GIFT.x, z: GIFT.z, yaw: 0.06, scale: 1.35 });
+const paper = label(buildPaper(H, { x: GUEST.x, z: GUEST.z, yaw: 0.1, scale: 1.6, flat: true }).h, '纸艺主角');
+const hero = buildHeroGift(H, { x: GIFT.x, z: GIFT.z, yaw: 0.06, scale: 1.35, single: true });
 label(hero.h, '大礼物');
 
 // the bare tree: two crossed cards, nothing on them; the topper only appears when the star is hung
 const TREE_G = treeGeom(3, true);
-const treeHs = [0.42, 0.42 + PI / 4].map((off, k) => label(H.popup(TREE_G.pts, TREE_G.paint(3 + k * 50), { x: TREE.x, z: TREE.z, yaw: yawTo(TREE.x, TREE.z) + off, cross: true, sway: 0.2, res: 1.5 }), '圣诞树'));
+const treeHs = [0.42, 0.42 + PI / 4].map((off, k) => label(H.popup(TREE_G.pts, TREE_G.paint(3 + k * 50), { x: TREE.x, z: TREE.z, yaw: yawTo(TREE.x, TREE.z) + off, cross: true, level: true, res: 1.5 }), '圣诞树'));
 const treeMeshes = [];
 const placed = [];   // ornament cards currently hanging on the tree
 treeHs.forEach((h) => h.pivot.traverse((o) => { if (o.isMesh && o.userData.card) { o.userData.treeK = treeMeshes.length; treeMeshes.push(o); } }));   // treeK: index into treeMeshes
+treeHs[1].order = treeHs[0].order;
+treeHs[1].jit = treeHs[0].jit;
 const halfAt = (y) => { let m = 0; for (const t of TREE_G.tiers) { if (y < t.yb - t.s || y > t.yt) continue; const u = (y - t.yb) / (t.yt - t.yb); m = Math.max(m, lerp(t.wb, t.wt, u) + 0.12 * t.wb * Math.sin(PI * u)); } return m; };
 const validSpot = (x, y) => y > 1.8 && y < TREE_G.tip - 0.6 && Math.abs(x) > 0.42 && Math.abs(x) < halfAt(y) - 0.25;
 // two ornaments do not stack on one spot: compare the middles of their bodies, not their rings
 const crowded = (k, side, x, y, kind) => state.tree.some((r) => r.k === k && r.side === side
   && Math.hypot(r.x - x, (r.y - hangOf(r.kind) / 2) - (y - hangOf(kind) / 2)) < 1.15);
-// the topper: a star crossed with a second card on a short pole, set a hair in front of the first wing and turned to
-// face the camera; it only appears once the star has been hung
+// A single star on the central fold.
 const TOP_R = 1.15, TOP_C = 1.6, topP = starPiece(TOP_R), topO = H.cardOpts(TREE.x, TREE.z, 1, null, 1.6);
 const topC = makeCard(topP[0], { ...topO, paper: H.paper, thickness: 0.08, back: 'mirror', paint: topP[1] });
 topC.position.set(0, TOP_C, 0);
-const topC2 = makeCard(topP[0], { materials: topC.material, thickness: 0.08 });
-topC2.position.set(0, TOP_C, 0); topC2.rotation.y = PI / 2;
 const topPole = makeCard(P2.shape.rect(0.18, TOP_C - 0.66), { ...topO, paper: H.paper, thickness: 0.06, back: 'mirror', paint: (P) => { P.fill(C.goldDark); P.felt(0.4); } });
-const topNode = new THREE.Group(); topNode.add(topC, topC2, topPole);
+const topNode = new THREE.Group(); topNode.add(topC, topPole);
 const topWrap = new THREE.Group(); topWrap.rotation.y = -0.42; topWrap.position.z = 0.07; treeHs[0].pivot.add(topWrap);
 const topH = hinge(topNode, { at: new THREE.Vector3(0, TREE_G.tip - 0.15, 0), yaw: 0, flat: -PI / 2 + 0.01, rest: 0, open: 0, spring: new FlapSpring({ p: 0, size: 0.5 }) });
 topWrap.add(topH.group); topH.group.visible = false; topH.update(0); H.glowing(topC);
+const crownGlow = starGlow(topC, 5.5);
+const boxGlow = starGlow(hero.starC, 3.6);
 const treeUp = () => treeHs[0].p > 0.85;
 
 // gifts that open: walls, a tissue floor, a lid on a hinge, and little things that spring up inside
 const GIFT_DEFS = [
   { x: -2.9, z: -6.6, w: 1.7, h: 1.35, bg: C.teal, pat: 'dots', pc: C.cream, rib: C.gold, bow: [C.gold, C.goldDark], yaw: 0.25, items: ['angel', 'deer'] },
   { x: -7.6, z: -5.1, w: 1.5, h: 1.0, bg: C.pink, pat: 'stars', pc: C.white, rib: C.cream, bow: [C.cream, C.goldPale], yaw: -0.3, items: ['santa', 'drum'] },
-  { x: -2.3, z: -4.3, w: 1.1, h: 0.8, bg: C.gold, pat: 'stripe', pc: C.red, rib: C.red, bow: [C.red, C.redDark], yaw: 0.5, items: ['snowman'] },
+  { x: -8.9, z: -3.9, w: 1.1, h: 0.8, bg: C.gold, pat: 'stripe', pc: C.red, rib: C.red, bow: [C.red, C.redDark], yaw: 0.5, items: ['snowman'] },
   { x: -9.9, z: -7.5, w: 1.6, h: 1.5, bg: C.red, pat: 'dots', pc: C.cream, rib: C.gold, bow: [C.gold, C.goldDark], yaw: 0.15, items: ['house', 'lantern'] },
   { x: 1.9, z: -8.4, w: 1.2, h: 0.9, bg: C.pine, pat: 'stars', pc: C.cream, rib: C.red, bow: [C.red, C.redDark], yaw: -0.2, items: ['bird'] },
   { x: -5.1, z: -3.6, w: 1.0, h: 0.7, bg: C.cream, pat: 'dots', pc: C.red, rib: C.red, bow: [C.red, C.redDark], yaw: 0.7, items: ['candle'] },
@@ -176,7 +186,6 @@ if (TEST) {
   H.popup(drift[0], drift[1], { x: 3.6, z: -0.6 });
 } else {
   GIFT_DEFS.forEach((d, i) => gifts.push(openGift(d, i)));
-  for (const h of H.hinges) addPick(h.pivot, { hinge: h });
   addPick(hero.root, { act: { type: 'hero' } });
   addPick(hero.starC, { act: { type: 'star' } });
   topNode.traverse((o) => { if (o.isMesh) o.userData.act = { type: 'topper' }; });
@@ -192,7 +201,7 @@ if (TEST) {
     fence: P(...fencePiece(), { label: '栅栏' }), reindeer: P(...reindeerPiece(), { label: '驯鹿' }), bunny: P(...bunnyPiece(), { label: '兔子' }),
   };
   // keep-out discs: the tree, 主角, the house, the gate, the big gift, the cast; `taken` grows as pieces are placed
-  const keep = [[TREE.x, TREE.z, 7.4], [GUEST.x + 1.7, GUEST.z + 0.4, 5.0], [HOUSE.x, HOUSE.z, 6.2], [GATE.x, GATE.z, 5], [9.8, -7.8, 2.6], [-14.6, -7.6, 4.4], [GIFT.x, GIFT.z, 3.6]];
+  const keep = [[-2.9,-3.65,1.8], [TREE.x, TREE.z, 7.4], [GUEST.x + 1.7, GUEST.z + 0.4, 5.0], [HOUSE.x, HOUSE.z, 6.2], [GATE.x, GATE.z, 5], [9.8, -7.8, 2.6], [-14.6, -7.6, 4.4], [GIFT.x, GIFT.z, 3.6]];
   for (const d of GIFT_DEFS) keep.push([d.x, d.z, d.w / 2 + 1.1]);
   free = (x, z, r, pathR = 1.7) => keep.every(([a, b, c]) => Math.hypot(x - a, z - b) > c + r) && PATH.dist(x, z) > pathR + r && taken.every(([a, b, c]) => Math.hypot(x - a, z - b) > r + c);
   const stamp = (p, x, z, o = {}) => { const h = H.popup(p.pts, null, { x, z, materials: p.mat, cross: o.cross, scale: o.scale ?? 1, sway: o.sway ?? 0, yaw: o.yaw ?? null }); h.label = p.label; taken.push([x, z, 1.3]); return h; };
@@ -278,6 +287,16 @@ if (TEST) {
   // life: snowfall, chimney smoke, cardinals, and the bursts for celebrations
   life = createLife({ scene: H.scene, camera: H.camera, heroHeight: H.heroHeight, seed: 11, wind: [0.9, 0.35] });
   life.fallers({ count: 80, colors: ['#ffffff', '#f4f6ff', '#e6eaf8'], cut: 'flake', size: [0.1, 0.17], fall: [0.4, 0.75], sway: 0.5, tumble: 1.1, land: 7, wind: 0.45 });
+  const snow = createLife({ scene: H.scene, camera: H.camera, heroHeight: 1, seed: 813,
+    box: { w: 57, d: 45, h: 19 }, wind: [0.8, 0.2] });
+  const flakes = snow.fallers({ count: 550, day: 0, night: 1, colors: ['#ffffff', '#fff6e8', '#c7e2ff'], cut: 'flake',
+    size: [0.14, 0.32], fall: [1.6, 3.1], sway: 0.5, tumble: 0.8, land: 0.4, wind: 0.5 });
+  flakes.mesh.material.emissive.set('#c9dcff');
+  flakes.mesh.material.depthWrite = false;
+  flakes.mesh.material.transparent = true;
+  snow.reset(H.target);
+  H.lamp(-1.8,5.8,-0.7,0.6,10);
+  H.onStep((t,dt) => { snow.setNight(nightK); if (nightK > 0) snow.update(dt,H.target); snow.group.visible = nightK > 0; });
   life.puffs({ at: [house.chimney], perEmitter: 4, life: 5.5, rise: 0.5, size: [0.07, 0.15], colors: ['#f6f3f0', '#e9e6ee'] });
   life.flyers({ count: 5, colors: [C.red, C.redDark], cut: 'birdWing', size: 0.24, roam: 2.4, height: [1.4, 3.2], flap: 12 });
   stars = life.bursts({ capacity: 60, cut: 'flake', colors: [C.gold, C.goldPale, C.cream, C.pink], size: [0.14, 0.24], gravity: 1.1, drag: 1.6 });
@@ -285,16 +304,23 @@ if (TEST) {
   life.reset(H.target);
 }
 
+const [guestPts, guestPaint] = winterGuest();
+const guest = label(H.popup(guestPts, guestPaint, { x: -2.9, z: -3.65, yaw: 0.09, level: true, res: 2.5, scale: 1.1 }), '抱熊女孩');
+// Include the house, hillside, lamps and all the other late additions.
+for (const h of H.hinges) addPick(h.pivot, { hinge: h });
+const garland = decorateTree(treeMeshes, TREE_G.strings);
+
 // ------------------------------------------------------------------------------------------------ small tools
 const _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion();
 const spatial = (x, y, z) => { _v.set(x, y, z).project(H.camera); return { pan: clamp(_v.x, -1, 1), distance: Math.hypot(x - H.target.x, z - H.target.z) * 0.45 }; };
 const flap = (key, size, up = true, at = null) => H.recordFlap({ size, up, key, ...(at ? spatial(...at) : { pan: 0, distance: 1 }) });
 const anims = [];
 const tween = (dur, update, done) => anims.push({ t: 0, dur, update, done });
+const celebrate = makeCelebration(H, ornamentCard, tween);
 let toastT = 0;
 const toast = (text) => { const t = $('toast'); t.textContent = text; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2400); };
 const tip = $('tip');
-const showTip = (text, x, y) => { if (!text) { tip.classList.remove('show'); return; } tip.textContent = text; tip.style.transform = `translate(${x + 16}px, ${y + 18}px)`; tip.classList.add('show'); };
+const showTip = (text, x, y) => { if (!text) { tip.classList.remove('show'); return; } tip.textContent = text; tip.style.transform = `translate(${clamp(x+16,6,innerWidth-tip.offsetWidth-6)}px, ${clamp(y+18,6,innerHeight-tip.offsetHeight-6)}px)`; tip.classList.add('show'); };
 const burst = (at, n = 10, big = false) => { if (stars) stars.spawn(at, { count: n, speed: big ? [0.7, 1.5] : [0.4, 1.0], upBoost: 1.5, scale: big ? 1 : 0.6, life: [0.7, 1.3] }); };
 
 // music: the film's felt-piano tune, looped live
@@ -312,13 +338,20 @@ const chime = (notes) => { if (state.music) player.chime(notes); };
 function setMusic(on) { state.music = on; if (on) player.start(); else player.stop(); const b = $('btnMusic'); b.textContent = on ? '配乐：开' : '配乐：关'; b.classList.toggle('on', on); save(); }
 
 // ------------------------------------------------------------------------------------------------ camera: orbit, zoom, pan
-const cam = { az: 0, pitch: 47, dist: 66, x: -1, y: 1.5, z: -7 }, goal = { ...cam };
+const cam = { az: 0, pitch: 47, dist: 66, x: -1, y: 4.25, z: -7 }, goal = { ...cam };
 const LIM = { az: [-1.2, 1.2], pitch: [30, 64], dist: [20, 84], x: [-24, 24], z: [-26, 8] };
+if (!state.cam && innerWidth < innerHeight) {
+  Object.assign(cam,{ x:-1.6, z:-6.4, pitch:39, dist:56, y:3.25 });
+  Object.assign(goal,cam);
+}
 if (state.cam) Object.assign(cam, state.cam), Object.assign(goal, state.cam);
 H.setCameraController((time, dt, ctx) => {
   const k = dt > 0 ? 1 - Math.exp(-dt * 9) : 1;
   for (const key of Object.keys(cam)) cam[key] += (goal[key] - cam[key]) * k;
   ctx.target.set(cam.x, cam.y, cam.z);
+  // Keep both foreground faces in the sharp band of the wide shot.
+  const wide = clamp((cam.dist - 32) / 24, 0, 1);
+  ctx.setFocus(cam.x, cam.y + (3-cam.y)*wide, cam.z + 1.25*wide);
   const p = polarCameraPos({ target: [cam.x, cam.y, cam.z], azim: cam.az, pitchDeg: cam.pitch, dist: cam.dist, time, drift: 0 });
   ctx.camera.position.set(p[0], p[1], p[2]); ctx.camera.lookAt(ctx.target);
   if (ctx.shadowAt.distanceTo(ctx.target) > 2) { ctx.shadowAt.copy(ctx.target); ctx.fitShadow(ctx.lights, ctx.shadowAt); }
@@ -352,7 +385,7 @@ function pick(cx, cy) {
   }
   return null;
 }
-let heroStage = 0;   // 0 closed, 1-3 lids open, 4 star popped, 5 star taken
+let heroStage = 0;   // 0 closed, 4 open, 5 collected (same save codes)
 function describe(hit) {
   if (!hit) return '';
   const a = hit.act;
@@ -360,8 +393,7 @@ function describe(hit) {
     if (a.type === 'pickup') return `${ORNAMENTS[a.orn.kind].name} · 点击捡起`;
     if (a.type === 'gift') return a.gift.ph.open < 0.5 ? '礼物盒 · 点击立起' : a.gift.open ? '礼物盒 · 点击合上' : '礼物盒 · 点击打开';
     if (a.type === 'item') return a.gift.open ? `${ORNAMENTS[a.item.kind].name} · 点击收进收纳盒` : '礼物盒 · 先把盖子打开';
-    if (a.type === 'hero') return hero.h.open < 0.5 ? '大礼物 · 点击立起' : heroStage < 3 ? `大礼物 · 点击打开第 ${heroStage + 1} 层` : heroStage === 3 ? '大礼物 · 打开看看' : '大礼物';
-    if (a.type === 'star') return heroStage < 3 ? '大礼物 · 打开看看' : heroStage === 3 ? '小星星 · 点击让它弹起来' : '小星星 · 点击收下';
+    if (a.type === 'hero' || a.type === 'star') return !hero.h.open ? '大礼物 · 点击立起' : heroStage === 0 ? '点击打开大礼物' : heroStage === 4 ? '树顶星 · 点击收下' : '空礼盒 · 点击放倒';
     if (a.type === 'topper') return '树顶星';
     if (a.type === 'figure') return a.fig.h.open < 0.5 ? '纸艺小人 · 点击立起' : '纸艺小人 · 拖动移动，点击选中';
   }
@@ -382,7 +414,7 @@ function renderTray(bump = null) {
     const src = iconFor(id), cv = document.createElement('canvas'); cv.width = 88; cv.height = 88;
     const s = Math.min(88 / src.width, 88 / src.height); cv.getContext('2d').drawImage(src, (88 - src.width * s) / 2, (88 - src.height * s) / 2, src.width * s, src.height * s);
     chip.appendChild(cv); const cnt = document.createElement('span'); cnt.className = 'cnt'; cnt.textContent = String(c); chip.appendChild(cnt);
-    chip.addEventListener('pointerdown', (e) => { if (e.button !== 0 || photoMode) return; e.preventDefault(); ptr.down = { x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, moved: 0, button: 0, hit: null }; ptr.mode = 'orn'; startOrnDrag({ kind: id, from: null }, e.clientX, e.clientY); });
+    chip.addEventListener('pointerdown', e => { if (e.button === 0 && !photoMode) beginPointer(e,id); });
     box.appendChild(chip);
   }
   $('trayEmpty').style.display = n ? 'none' : 'block';
@@ -425,17 +457,24 @@ function checkTasks() {
     chime([76, 79, 84, 88]);
   }
   if (changed && TASKS.every((t) => state.done[t.id]) && !state.done.all) {
-    state.done.all = 1; toast('全部完成！圣诞快乐'); state.eve = true; syncEve();
+    state.done.all = 1; toast('全部完成！圣诞快乐'); state.eve = false; state.night = true; syncEve();
     if (confetti) for (const [x, z] of [[TREE.x, TREE.z + 3], [GUEST.x, GUEST.z], [GIFT.x, GIFT.z]]) confetti.spawn([x, 7, z], { count: 20, speed: [0.8, 1.8], upBoost: 1.7, scale: 1, life: [1.3, 2.2] });
   }
   if (changed) { renderTasks(); save(); }
 }
-function syncEve() { const b = $('btnEve'); b.textContent = state.eve ? '白天' : '傍晚'; b.classList.toggle('on', state.eve); }
+function syncEve() {
+  $('btnEve').textContent = state.eve ? '白天' : '傍晚';
+  $('btnEve').classList.toggle('on', state.eve);
+  $('btnNight').textContent = state.night ? '白天' : '夜晚';
+  $('btnNight').classList.toggle('on', state.night);
+  $('btnLights').textContent = '彩灯 · ' + lightModes[state.lights];
+}
 
 // ------------------------------------------------------------------------------------------------ actions
 function toggleHinge(h) {
   const up = h.open < 0.5;
-  H.fold(h, up);
+  if (treeHs.includes(h)) treeHs.forEach(wing => H.fold(wing, up));
+  else H.fold(h, up);
   if (up) { state.tasks.raised++; burst([h.x, 1.2, h.z], 4); }
   checkTasks(); save();
 }
@@ -446,37 +485,43 @@ function clickGift(g) {
   g.items.forEach((it, k) => { if (!it.taken) it.hinge.set(g.open ? 1 : 0, g.open ? 0.22 + k * 0.12 : 0); });
   flap('lid' + g.i, 0.5, g.open, [g.x, 2, g.z]);
   const s = state.gifts[g.i] || (state.gifts[g.i] = { open: false, taken: [] });
-  if (g.open && !s.open) state.tasks.gifts++;
+  if (g.open && !s.counted) { state.tasks.gifts++; s.counted = true; }
   s.open = g.open;
-  if (g.open) burst([g.x, g.def.h + 0.6, g.z], 6);
+  if (g.open) {
+    const at = [g.x, g.def.h + 0.45, g.z];
+    celebrate(at, false);
+    confetti?.spawn(at, { count: 24, speed: [0.52,1.16], upBoost: 1.8, scale: 0.48, life: [0.85,1.55] });
+  }
   checkTasks(); save();
 }
 function clickItem(g, it) {
-  if (!g.open || it.taken) return;
+  if (!g.ph.open || !g.open) return clickGift(g);
+  if (it.taken) return;
   it.taken = true; dropPick(it.card);
   const s = state.gifts[g.i] || (state.gifts[g.i] = { open: true, taken: [] });
   s.taken = [...new Set([...(s.taken || []), g.items.indexOf(it)])];
   flyToTray(it.card); give(it.kind);
 }
-function popStar() {
-  const at = [GIFT.x + 0.3, 3.5, GIFT.z];
-  hero.starH.set(1); flap('hero-star', 0.2, true, at); burst(at, 14);
-  if (confetti) confetti.spawn(at, { count: 8, speed: [0.5, 1.0], upBoost: 1.5, scale: 0.6, life: [0.8, 1.3] });
-  heroStage = 4; state.hero = 4; toast('盒子里弹出一颗小星星'); save();
-}
 function clickHero() {
-  if (hero.h.open < 0.5) { H.fold(hero.h, true); checkTasks(); return; }
-  if (heroStage < 3) {
-    const at = [GIFT.x + 0.3, 2.7 + heroStage * 0.35, GIFT.z];
-    hero.lids[heroStage].set(1); flap('hero-lid' + heroStage, 0.5 - heroStage * 0.12, true, at); burst(at, 6);
-    heroStage++; state.hero = heroStage; save();
-  } else if (heroStage === 3) popStar();
-}
-function clickStar() {
-  if (heroStage === 3) return popStar();           // the star lying in the open box: a click pops it up
-  if (heroStage < 4) return;
-  heroStage = 5; state.hero = 5; dropPick(hero.starC);
-  flyToTray(hero.starC); give('topstar'); toast('得到树顶星！从收纳盒拖到树顶上');
+  if (!hero.h.open || heroStage === 5) return toggleHinge(hero.h);
+  if (heroStage === 4) {
+    heroStage = state.hero = 5;
+    dropPick(hero.starC);
+    flyToTray(hero.starC);
+    give('topstar');
+    toast('得到树顶星！从收纳盒拖到树顶，或轻点星星');
+    return;
+  }
+  heroStage = state.hero = 4;
+  hero.lids[0].set(1);
+  hero.starH.set(1, 0.18);
+  hero.starC.visible = true;
+  const at = [GIFT.x, 2.2, GIFT.z];
+  celebrate(at, true);
+  confetti?.spawn(at, { count: 44, speed: [0.6,1.45], upBoost: 1.85, scale: 0.6, life: [1,1.8] });
+  state.tasks.gifts++;
+  toast('唯一的树顶星，轻点收下');
+  checkTasks(); save();
 }
 function pickupGround(o) {
   if (o.gone) return;
@@ -490,8 +535,9 @@ function placeOnTree(kind, spot, quiet = false) {
   const m = treeMeshes[spot.k]; if (!m) return;
   const T = m.userData.card.thickness;
   const c = ornamentCard(kind, ORN_S);
-  c.position.set(spot.x, spot.y - hangOf(kind), spot.side * (T / 2 + 0.035));
+  c.position.set(spot.x, spot.y - hangOf(kind), spot.side * (T / 2 + 0.056));
   c.rotation.set(0, spot.side > 0 ? 0 : PI, spot.rot || 0);
+  garland.hang(c, kind);
   m.add(c);
   const rec = { kind, k: spot.k, x: +spot.x.toFixed(3), y: +spot.y.toFixed(3), side: spot.side, rot: spot.rot };
   addPick(c, { orn: { kind, rec, card: c } });
@@ -506,7 +552,7 @@ function removeFromTree(orn) {
 }
 function placeTopper() {
   if (state.topper) return;
-  state.topper = true;
+  state.topper = true; state.inv.topstar = 0;
   topH.group.visible = true; topH.reset(0); topH.set(1);
   flap('topper', 0.7, true, [TREE.x, TREE_G.tip, TREE.z]);
   burst([TREE.x, TREE_G.tip + 1, TREE.z], 24, true);
@@ -539,12 +585,12 @@ function updateOrnDrag(cx, cy) {
       topC.getWorldPosition(d.ghost.position); d.ghost.quaternion.copy(topC.getWorldQuaternion(_q));
     }
   }
-  if (!ok && th && validSpot(tl.x, tl.y)) {
+  if (d.kind !== 'topstar' && !ok && th && validSpot(tl.x, tl.y)) {
     const m = th.object, side = tl.z >= 0 ? 1 : -1;
     if (crowded(m.userData.treeK, side, tl.x, tl.y, d.kind)) d.busy = true;
     else {
       d.spot = { k: m.userData.treeK, x: tl.x, y: tl.y, side, rot: d.rot }; ok = true;
-      d.ghost.position.copy(m.localToWorld(new THREE.Vector3(tl.x, tl.y - hang, side * (m.userData.card.thickness / 2 + 0.035))));
+      d.ghost.position.copy(m.localToWorld(new THREE.Vector3(tl.x, tl.y - hang, side * (m.userData.card.thickness / 2 + 0.056))));
       d.ghost.quaternion.copy(m.getWorldQuaternion(_q)).multiply(_q2.setFromEuler(new THREE.Euler(0, side > 0 ? 0 : PI, d.rot)));
     }
   }
@@ -607,51 +653,112 @@ function moveFig(cx, cy) {
 // ------------------------------------------------------------------------------------------------ pointer input
 let photoMode = false;
 const ptr = { mode: null, down: null };
-canvas.addEventListener('pointerdown', (e) => {
+const touches = new Map();
+function span() {
+  const [a,b] = touches.values();
+  return { x: (a.x+b.x)/2, y: (a.y+b.y)/2, d: Math.max(10,Math.hypot(a.x-b.x,a.y-b.y)) };
+}
+function cancelDrag() {
+  if (drag) {
+    const { ghost, from } = drag;
+    ghost.removeFromParent(); drag = null;
+    if (from) placeOnTree(from.kind, from.rec, true);
+  }
+  ptr.down = ptr.mode = null;
+  showTip(''); canvas.style.cursor = 'grab';
+}
+function beginPointer(e, kind = null) {
   if (e.button > 2) return;
-  const hit = pick(e.clientX, e.clientY);
-  ptr.down = { x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, moved: 0, button: e.button, hit };
-  if (e.button === 0 && hit?.orn && !photoMode) { ptr.mode = 'orn'; startOrnDrag({ kind: hit.orn.kind, from: hit.orn }, e.clientX, e.clientY); }
-  else if (e.button === 0 && hit?.act?.type === 'figure' && hit.act.fig.h.open > 0.5 && !photoMode) { ptr.mode = 'fig'; selectFig(hit.act.fig); }
-  else ptr.mode = 'cam';
-  try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* synthetic events have no capture */ }
+  if (e.pointerType === 'touch') {
+    touches.set(e.pointerId,{ x:e.clientX, y:e.clientY });
+    if (touches.size > 1) {
+      cancelDrag();
+      ptr.pinch = span();
+      return;
+    }
+  }
+  if (ptr.down) return;
+  const hit = kind || photoMode ? null : pick(e.clientX,e.clientY);
+  ptr.down = { id:e.pointerId, x:e.clientX, y:e.clientY, lx:e.clientX, ly:e.clientY,
+    moved:0, limit:e.pointerType === 'touch' ? 9 : 5, button:e.button, kind, hit };
+  ptr.mode = 'cam';
+  if (kind || (e.button === 0 && hit?.orn)) ptr.mode = 'orn';
+  if (e.button === 0 && hit?.act?.type === 'figure' && hit.act.fig.h.open) ptr.mode = 'fig';
+  if (e.target.hasPointerCapture?.(e.pointerId) === false && e.isTrusted) e.target.setPointerCapture(e.pointerId);
+}
+canvas.addEventListener('pointerdown', e => {
+  setMenu(false);
+  $('tasks').classList.remove('open');
+  beginPointer(e);
 });
-addEventListener('pointermove', (e) => {
+addEventListener('pointermove', e => {
+  if (touches.has(e.pointerId)) {
+    touches.set(e.pointerId,{ x:e.clientX, y:e.clientY });
+    if (touches.size > 1) {
+      const next = span(), old = ptr.pinch;
+      goal.dist = clamp(goal.dist*old.d/next.d,...LIM.dist);
+      pan(next.x-old.x,next.y-old.y);
+      ptr.pinch = next;
+      return;
+    }
+  }
   const d = ptr.down;
-  if (!d) {                                         // hover: say what the thing under the cursor is
-    if (e.target !== canvas || photoMode) { showTip(''); return; }
-    const now = performance.now(); if (now - (ptr.hoverT || 0) < 45) return; ptr.hoverT = now;
-    const hit = pick(e.clientX, e.clientY);
-    showTip(describe(hit), e.clientX, e.clientY); canvas.style.cursor = hit ? 'pointer' : 'grab';
+  if (!d) {
+    if (e.pointerType === 'touch' || e.target !== canvas || photoMode) { showTip(''); return; }
+    const now = performance.now(); if (now - (ptr.hoverT || 0) < 55) return; ptr.hoverT = now;
+    const hit = pick(e.clientX,e.clientY);
+    showTip(describe(hit),e.clientX,e.clientY); canvas.style.cursor = hit ? 'pointer' : 'grab';
     return;
   }
-  d.moved = Math.max(d.moved, Math.hypot(e.clientX - d.x, e.clientY - d.y));
+  if (d.id !== e.pointerId) return;
+  d.moved = Math.max(d.moved,Math.hypot(e.clientX-d.x,e.clientY-d.y));
+  if (d.moved < d.limit) return;
   if (ptr.mode === 'cam') {
-    if (d.moved < 5) return;
-    const dx = e.clientX - d.lx, dy = e.clientY - d.ly; d.lx = e.clientX; d.ly = e.clientY;
-    if (d.button === 2 || e.shiftKey) pan(dx, dy); else orbit(dx, dy);
+    const dx=e.clientX-d.lx, dy=e.clientY-d.ly;
+    d.lx=e.clientX; d.ly=e.clientY;
+    if (d.button === 2 || e.shiftKey) pan(dx,dy); else orbit(dx,dy);
     canvas.style.cursor = 'grabbing'; showTip('');
-  } else if (ptr.mode === 'orn') updateOrnDrag(e.clientX, e.clientY);
-  else if (ptr.mode === 'fig') moveFig(e.clientX, e.clientY);
+  } else if (ptr.mode === 'orn') {
+    if (!drag) startOrnDrag({ kind:d.kind || d.hit.orn.kind, from:d.hit?.orn },e.clientX,e.clientY);
+    else updateOrnDrag(e.clientX,e.clientY);
+  } else if (ptr.mode === 'fig') {
+    if (selFig !== d.hit.act.fig) selectFig(d.hit.act.fig);
+    moveFig(e.clientX,e.clientY);
+  }
 });
-addEventListener('pointerup', () => {
-  const d = ptr.down; if (!d) return;
-  ptr.down = null; const mode = ptr.mode; ptr.mode = null; canvas.style.cursor = 'grab';
-  if (mode === 'orn') endOrnDrag();
-  else if (mode === 'fig') { renderTasks(); save(); }
-  else if (d.moved < 5 && d.button === 0) click(d.hit);
-  else if (d.moved >= 5) { state.cam = { ...goal }; save(); }
+addEventListener('pointerup', e => {
+  if (touches.delete(e.pointerId) && ptr.pinch) {
+    if (touches.size === 0) { ptr.pinch = null; state.cam = {...goal}; save(); }
+    else if (touches.size >= 2) ptr.pinch = span();
+    return;
+  }
+  const d = ptr.down;
+  if (!d || d.id !== e.pointerId) return;
+  ptr.down = ptr.mode = null; canvas.style.cursor = 'grab';
+  if (drag) { updateOrnDrag(e.clientX,e.clientY); endOrnDrag(); }
+  else if (d.moved < d.limit && d.button === 0) {
+    if (d.kind === 'topstar' && state.inv.topstar && !state.topper) {
+      if (!treeUp()) return toast('先立起圣诞树');
+      state.inv.topstar = 0; placeTopper(); renderTray();
+    } else if (d.kind) toast('向上拖到树枝上，松手挂好');
+    else { if (!d.hit) selectFig(null); click(d.hit); }
+  } else { state.cam = {...goal}; save(); }
 });
-addEventListener('pointercancel', () => { if (ptr.mode === 'orn') endOrnDrag(); ptr.down = null; ptr.mode = null; });
+addEventListener('pointercancel', e => {
+  touches.delete(e.pointerId);
+  if (!touches.size) ptr.pinch = null;
+  if (ptr.down?.id === e.pointerId) cancelDrag();
+});
+addEventListener('blur', () => { touches.clear(); ptr.pinch = null; cancelDrag(); });
 canvas.addEventListener('pointerleave', () => showTip(''));
 canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoom(e.deltaY); state.cam = { ...goal }; save(); }, { passive: false });
 canvas.addEventListener('contextmenu', (e) => {
   e.preventDefault();
-  if (photoMode || drag) return;
+  if (photoMode || drag || e.pointerType === 'touch') return;
   const hit = pick(e.clientX, e.clientY);
   if (hit?.orn) { removeFromTree(hit.orn); give(hit.orn.kind); toast(`已收回：${ORNAMENTS[hit.orn.kind].name}`); renderTasks(); save(); }
 });
-addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (drag) endOrnDrag(); else if (photoMode) setPhoto(false); else if (ws.open) setWorkshop(false); } });
+addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (drag) cancelDrag(); else if (photoMode) setPhoto(false); else if (ws.open) setWorkshop(false); } });
 
 function click(hit) {
   if (!hit || photoMode) return;
@@ -661,8 +768,8 @@ function click(hit) {
     if (a.type === 'gift') return clickGift(a.gift);
     if (a.type === 'item') return clickItem(a.gift, a.item);
     if (a.type === 'hero') return clickHero();
-    if (a.type === 'star') return clickStar();
-    if (a.type === 'topper') return;
+    if (a.type === 'star') return clickHero();
+    if (a.type === 'topper') return toggleHinge(treeHs[0]);
     if (a.type === 'figure') { const fig = a.fig; if (fig.h.open < 0.5) { H.fold(fig.h, true); checkTasks(); } else selectFig(fig); return; }
   }
   if (hit.orn) return;                              // on the tree: only dragging moves it
@@ -739,25 +846,61 @@ function compose(url) {
 }
 
 // ------------------------------------------------------------------------------------------------ per-frame extras
-let eveK = state.eve ? 1 : 0;
+let eveK = state.night ? 2 : state.eve ? 1 : 0;
+let nightK = Math.max(0, eveK - 1);
+function applySky() {
+  nightK = Math.max(0, eveK - 1);
+  if (eveK <= 1) H.mixMood('day','eve',eveK);
+  else H.mixMood('eve','night',nightK);
+}
 H.onStep((t, dt) => {
-  if (life) life.update(dt, H.target);
+  if (life) { life.setNight(nightK); life.update(dt, H.target); }
   for (const g of gifts) { g.lidH.update(dt); for (const it of g.items) it.hinge.update(dt); }
   for (const l of hero.lids) l.update(dt);
   hero.starH.update(dt); topH.update(dt);
   for (let i = anims.length - 1; i >= 0; i--) { const a = anims[i]; a.t += dt; const u = Math.min(1, a.t / a.dur); a.update(u); if (u >= 1) { anims.splice(i, 1); if (a.done) a.done(); } }
-  const k = (state.eve ? 1 : 0) - eveK;
-  if (Math.abs(k) > 0.002) { eveK += k * Math.min(1, dt * 1.6); H.mixMood('day', 'eve', eveK); }
+  const k = (state.night ? 2 : state.eve ? 1 : 0) - eveK;
+  if (k) { eveK += Math.sign(k)*Math.min(Math.abs(k), dt*1.1); applySky(); }
+  garland.update(t,nightK,state.lights);
+  const pulse = 0.75 + 0.12*Math.sin(t*2.6);
+  crownGlow.opacity = pulse;
+  boxGlow.opacity = pulse * Math.min(1, Math.max(0,hero.starH.p));
+  if (heroStage === 4) hero.starC.position.y = hero.STAR_OFF + hero.starH.p*(0.74+0.09*Math.sin(t*2.6));
+  for (const {mat} of Object.values(ornMats)) {
+    for (const i of [0,2]) if (mat[i]) {
+      if (!mat[i].emissiveMap) { mat[i].emissiveMap = mat[i].map; mat[i].emissive.set('#fff2cf'); mat[i].needsUpdate = true; }
+      mat[i].emissiveIntensity = mat[i].emissiveMap === mat[i].map ? 0.53*nightK : 0.35+1.55*nightK;
+    }
+  }
 });
 
+function setMenu(on) {
+  $('btnMore').parentElement.classList.toggle('expanded', on);
+  $('btnMore').setAttribute('aria-expanded',String(on));
+  $('btnMore').textContent = on ? '收起' : '更多';
+}
 // ------------------------------------------------------------------------------------------------ start
 H.start();
 $('loading').remove();
 if (TEST) { $('ui').style.display = 'none'; H.setOpen(true); window.__ready = true; } else {
   // buttons
+  $('btnMore').parentElement.addEventListener('click', e => {
+    const open = e.target === $('btnMore') && $('btnMore').getAttribute('aria-expanded') !== 'true';
+    setMenu(open);
+    if (e.target !== $('btnTasks')) $('tasks').classList.remove('open');
+  });
+  $('btnTasks').onclick = () => { setWorkshop(false); $('tasks').classList.toggle('open'); };
+  $('tasks').onclick = () => $('tasks').classList.remove('open');
+  $('figFold').onclick = () => { if (selFig) toggleHinge(selFig.h); selectFig(null); };
   $('btnUp').onclick = () => { H.setOpen(true); setTimeout(checkTasks, 400); };
   $('btnDown').onclick = () => { H.setOpen(false); selectFig(null); };
-  $('btnEve').onclick = () => { state.eve = !state.eve; syncEve(); save(); };
+  $('btnEve').onclick = () => { state.eve = !state.eve; state.night = false; syncEve(); save(); };
+  $('btnNight').onclick = () => { state.night = !state.night; state.eve = false; syncEve(); save(); };
+  $('btnLights').onclick = () => {
+    if (state.night) state.lights = (state.lights+1) % lightModes.length;
+    else { state.night = true; state.eve = false; if (state.lights === 3) state.lights = 0; }
+    syncEve(); save();
+  };
   $('btnMusic').onclick = () => setMusic(!state.music);
   $('btnWorkshop').onclick = () => setWorkshop(!ws.open);
   $('wsClose').onclick = () => setWorkshop(false);
@@ -795,7 +938,7 @@ if (TEST) { $('ui').style.display = 'none'; H.setOpen(true); window.__ready = tr
     for (const o of groundOrns) if (state.taken[o.id]) { o.gone = true; o.holder.removeFromParent(); dropPick(o.card); }
     for (const g of gifts) {
       const s = state.gifts[g.i]; if (!s) continue;
-      g.open = !!s.open; g.lidH.reset(g.open ? 1 : 0);
+      g.open = !!s.open; if (s.open || s.taken?.length) s.counted = true; g.lidH.reset(g.open ? 1 : 0);
       g.items.forEach((it, k) => { if ((s.taken || []).includes(k)) { it.taken = true; dropPick(it.card); it.card.removeFromParent(); } else it.hinge.reset(g.open ? 1 : 0); });
     }
     heroStage = state.hero || 0; hero.lids.forEach((l, i) => l.reset(i < heroStage ? 1 : 0));
@@ -806,12 +949,14 @@ if (TEST) { $('ui').style.display = 'none'; H.setOpen(true); window.__ready = tr
     for (const f of state.figs) addFigure(f, true);
   } else {
     // first visit: the page lies flat; the tree and 主角 stand up first so the goal is in view
-    H.fold(treeHs[0], true, 0.9); H.fold(treeHs[1], true, 1.1); H.fold(paper, true, 1.4);
-    setTimeout(() => toast('点一点躺着的纸件，让它们立起来'), 2600);
+    H.fold(treeHs[0], true, 0.9); H.fold(treeHs[1], true, 0.9); H.fold(paper, true, 1.4); H.fold(guest,true,1.55);
+    H.fold(hero.h,true,1.65);
+
   }
+  hero.starC.visible = heroStage === 4;
   syncEve(); renderTray(); renderTasks();
-  if (eveK > 0) H.mixMood('day', 'eve', eveK);
+  if (eveK > 0) applySky();
   if (!state.helped) $('help').classList.remove('hidden');
-  window.__play = { H, state, cam, goal, pick, click, describe, gifts, hero, figs, groundOrns, treeHs, treeMeshes, placed, topH, ws, setWorkshop, setPhoto, shoot, give, placeOnTree, placeTopper, checkTasks, get drag() { return drag; }, get heroStage() { return heroStage; }, get selFig() { return selFig; } };
+  window.__play = { H, state, cam, goal, pick, click, describe, gifts, hero, paper, guest, figs, groundOrns, treeHs, treeMeshes, placed, topH, ws, setWorkshop, setPhoto, shoot, give, placeOnTree, placeTopper, checkTasks, get drag() { return drag; }, get heroStage() { return heroStage; }, get selFig() { return selFig; } };
   window.__ready = true;
 }

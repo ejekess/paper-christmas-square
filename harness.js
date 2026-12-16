@@ -558,6 +558,7 @@ export function createHarness({ bounds = { x0: -64, x1: 64, z0: -62, z1: 38 }, g
 
     // choreography: the nearest card lies on top of the flat stack, so it rises first; closing is the exact reverse
     const sound = new PaperSound({ flap: flapVoicing || FLAP });
+    H.popSound = big => sound.pop(big);
     const flapEvents = [], _sp = new THREE.Vector3();
     let time = 0;
     const spatialFor = (obj) => {

@@ -57,7 +57,19 @@ export const ORNAMENTS = {
     g.fillStyle = ink(C.goldPale, 'print'); D.rect(g, -0.4, 0.26, 0.8, 0.07, 0.03);
     g.fillStyle = ink(C.red); bowAt(g, 0, 0.9, 0.42);
   }) },
-  star: { name: '小星星', make: star('star', 0.5, 0.5, 0, 0.42) },
+  ice: { name: '冰晶吊灯', make: piece('icicle', (g,ink) => {
+    hook(g,ink,1.12);
+    g.fillStyle = ink('#8dcddd'); D.poly(g,[[0,1.09],[0.34,0.74],[0,0.03],[-0.34,0.74]]);
+    g.fillStyle = ink('#e3f6ff'); D.poly(g,[[0,1.07],[0.13,0.74],[0,0.1],[-0.13,0.74]]);
+    g.fillStyle = ink(C.gold); D.rect(g,-0.31,0.69,0.62,0.08);
+  }, g => D.ell(g,0,0.64,0.07,0.25)) },
+  moon: { name: '月牙灯', make: piece('moon', (g,ink) => {
+    hook(g,ink,1.03);
+    g.fillStyle = ink(C.gold);
+    g.beginPath(); g.moveTo(0.32,0.94); g.bezierCurveTo(-0.64,1.25,-0.75,-0.17,0.22,0.1);
+    g.quadraticCurveTo(0.45,0.19,0.46,0.4); g.bezierCurveTo(-0.2,0.04,-0.23,0.97,0.32,0.94); g.fill();
+    g.fillStyle = ink(C.cream,'print'); circ(g,-0.27,0.54,0.08);
+  }) },
   topstar: { name: '树顶星', make: star('top star', 0.6, 0.62, 0, 0.5), special: true },
   cane: { name: '糖果杖', make: piece('cane', (g, ink) => {
     g.fillStyle = ink(C.cream); D.rect(g, -0.3, 0.02, 0.22, 0.66); fillPoly(g, ring(0.14, 0.66, 0.22, 0.44, PI, -0.4));
@@ -266,7 +278,7 @@ export const ORNAMENTS = {
 
 export const ORNAMENT_IDS = Object.keys(ORNAMENTS);
 /** 画在地面上的种类（各两件）；其余的藏在礼物盒里 */
-export const GROUND_KINDS = ['ball_red', 'ball_teal', 'ball_gold', 'ball_pink', 'ball_navy', 'bell', 'star', 'cane', 'bow_red', 'bow_gold', 'stocking', 'ginger', 'flake', 'pinecone', 'heart', 'holly', 'bulb', 'orange', 'apple', 'candy', 'mitten', 'hat'];
+export const GROUND_KINDS = ['ball_red', 'ball_teal', 'ball_gold', 'ball_pink', 'ball_navy', 'bell', 'ice', 'cane', 'bow_red', 'bow_gold', 'stocking', 'ginger', 'flake', 'pinecone', 'heart', 'holly', 'bulb', 'orange', 'apple', 'candy', 'mitten', 'hat', 'moon'];
 export const GIFT_KINDS = ['angel', 'deer', 'snowman', 'bird', 'candle', 'lantern', 'minigift', 'santa', 'wreath', 'drum', 'house', 'tree'];
 
 /** 2D 缩略图（托盘、面板用）：返回印好的 canvas（卡片外透明） */
