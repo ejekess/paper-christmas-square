@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>纸艺圣诞广场 · 互动版</title>
+<style>
+  :root { --paper: #fbf6ea; --paper2: #f4ecd9; --ink: #35222b; --red: #c6382f; --red2: #9e2b29; --gold: #e3ae45; --pine: #2f5f48; --line: rgba(53, 34, 43, .14); --shadow: 0 8px 22px rgba(60, 40, 70, .2); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #dcd6e6; color: var(--ink); font: 14px/1.5 "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif; user-select: none; -webkit-user-select: none; }
+  #ui { position: fixed; inset: 0; z-index: 10; pointer-events: none; }
+  #ui > * { pointer-events: auto; }
+  .hidden { display: none !important; }
+  .card { background: var(--paper); border-radius: 16px; box-shadow: var(--shadow), inset 0 0 0 1px rgba(255, 255, 255, .7); outline: 1.5px dashed rgba(198, 56, 47, .28); outline-offset: -6px; }
+  button { font: inherit; color: var(--red2); background: #fffaf0; border: 1.5px solid rgba(198, 56, 47, .35); border-radius: 999px; padding: 6px 14px; cursor: pointer; box-shadow: 0 2px 0 rgba(158, 43, 41, .18); transition: transform .08s, background .15s; white-space: nowrap; }
+  button:hover { background: #fff; transform: translateY(-1px); }
+  button:active { transform: translateY(1px); box-shadow: none; }
+  button.primary { background: var(--red); color: #fff; border-color: var(--red2); }
+  button.primary:hover { background: #d24238; }
+  button.on { background: var(--red); color: #fff; border-color: var(--red2); }
+  button.x { border: 0; box-shadow: none; background: none; font-size: 20px; line-height: 1; padding: 2px 8px; color: rgba(53, 34, 43, .55); }
+
+  #topbar { position: absolute; left: 16px; right: 16px; top: 12px; display: flex; align-items: center; gap: 12px; pointer-events: none !important; }
+  #topbar > * { pointer-events: auto; }
+  .brand { font-weight: 900; font-size: 18px; letter-spacing: 2px; color: var(--red2); background: var(--paper); border-radius: 999px; padding: 6px 18px; box-shadow: var(--shadow); outline: 1.5px dashed rgba(198, 56, 47, .3); outline-offset: -5px; }
+  .btns { margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+
+  #tasks { position: absolute; left: 16px; top: 64px; width: 226px; padding: 14px 16px 12px; }
+  #tasks h3 { margin: 0 0 6px; font-size: 14px; display: flex; justify-content: space-between; align-items: baseline; }
+  #tasks h3 small { font-weight: 400; color: rgba(53, 34, 43, .55); }
+  #taskList { list-style: none; margin: 0; padding: 0; }
+  #taskList li { display: flex; align-items: center; gap: 8px; padding: 3px 0; color: rgba(53, 34, 43, .82); }
+  #taskList li i { flex: none; width: 16px; height: 16px; border-radius: 5px; border: 1.5px solid rgba(198, 56, 47, .5); background: #fffaf0; position: relative; }
+  #taskList li.done { color: rgba(53, 34, 43, .42); text-decoration: line-through; }
+  #taskList li.done i { background: var(--red); border-color: var(--red2); }
+  #taskList li.done i::after { content: ""; position: absolute; left: 4px; top: 1px; width: 4px; height: 8px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(40deg); }
+  #treeStat { margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--line); font-size: 12px; color: rgba(53, 34, 43, .6); }
+
+  #tip { position: absolute; left: 0; top: 0; padding: 4px 10px; border-radius: 10px; background: rgba(53, 34, 43, .86); color: #fff8ea; font-size: 12.5px; pointer-events: none !important; white-space: nowrap; opacity: 0; transition: opacity .12s; }
+  #tip.show { opacity: 1; }
+  #toast { position: absolute; left: 50%; top: 70px; transform: translate(-50%, -8px); padding: 8px 18px; border-radius: 999px; background: var(--red); color: #fff; font-weight: 700; box-shadow: var(--shadow); opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none !important; white-space: nowrap; }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  #tray { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); width: min(900px, calc(100vw - 32px)); padding: 12px 18px 10px; }
+  .tray-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px; }
+  .tray-head b { color: var(--red2); }
+  .tray-head span { font-size: 12px; color: rgba(53, 34, 43, .55); }
+  #trayItems { display: flex; gap: 8px; overflow-x: auto; min-height: 60px; align-items: center; padding: 2px 2px 4px; scrollbar-width: thin; }
+  #trayEmpty { font-size: 12.5px; color: rgba(53, 34, 43, .5); padding: 14px 4px; }
+  .chip { flex: none; position: relative; width: 58px; height: 58px; border-radius: 12px; background: #fffaf0; border: 1.5px solid var(--line); cursor: grab; touch-action: none; display: grid; place-items: center; transition: transform .1s; }
+  .chip:hover { transform: translateY(-3px) rotate(-2deg); border-color: rgba(198, 56, 47, .5); }
+  .chip canvas { width: 44px; height: 44px; object-fit: contain; pointer-events: none; }
+  .chip .cnt { position: absolute; right: -5px; top: -5px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--red); color: #fff; font-size: 11.5px; font-weight: 700; display: grid; place-items: center; pointer-events: none; }
+  .chip.bump { animation: bump .4s; }
+  @keyframes bump { 0% { transform: scale(1); } 40% { transform: scale(1.25) rotate(-6deg); } 100% { transform: scale(1); } }
+
+  #figbar { position: absolute; left: 50%; bottom: 132px; transform: translateX(-50%); padding: 10px 14px; display: flex; gap: 8px; align-items: center; }
+  #figbar b { color: var(--red2); margin-right: 4px; }
+
+  #workshop { position: absolute; right: 16px; top: 64px; width: 392px; max-height: calc(100vh - 200px); padding: 14px 16px 12px; display: flex; flex-direction: column; gap: 10px; }
+  .ws-head { display: flex; align-items: baseline; gap: 10px; }
+  .ws-head b { font-size: 15px; color: var(--red2); }
+  .ws-head span { font-size: 12px; color: rgba(53, 34, 43, .55); }
+  .ws-head .x { margin-left: auto; }
+  .ws-body { display: flex; gap: 12px; min-height: 0; }
+  .ws-preview { flex: none; width: 150px; height: 252px; border-radius: 12px; background: repeating-linear-gradient(45deg, #f3ead6 0 8px, #f7f0df 8px 16px); display: grid; place-items: center; border: 1.5px solid var(--line); }
+  .ws-preview canvas { max-width: 138px; max-height: 240px; filter: drop-shadow(0 5px 5px rgba(60, 40, 70, .25)); }
+  .ws-side { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+  .ws-tabs { display: flex; flex-wrap: wrap; gap: 5px; }
+  .ws-tabs button { padding: 3px 9px; font-size: 12.5px; }
+  .ws-opts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; overflow-y: auto; max-height: 196px; padding: 2px; }
+  .ws-opts.colors { grid-template-columns: repeat(4, 1fr); }
+  .opt { border: 1.5px solid var(--line); border-radius: 10px; background: #fffaf0; padding: 4px 2px 3px; display: flex; flex-direction: column; align-items: center; gap: 1px; cursor: pointer; font-size: 11.5px; color: rgba(53, 34, 43, .75); }
+  .opt canvas { width: 46px; height: 76px; object-fit: contain; }
+  .opt.sel { border-color: var(--red); background: #fff; box-shadow: 0 0 0 2px rgba(198, 56, 47, .2); color: var(--red2); font-weight: 700; }
+  .sw { width: 38px; height: 38px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1.5px var(--line), 0 2px 4px rgba(60, 40, 70, .2); cursor: pointer; }
+  .sw.sel { box-shadow: 0 0 0 3px var(--red); }
+  .ws-foot { display: flex; gap: 8px; justify-content: flex-end; }
+
+  #photoBar { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); display: flex; align-items: center; gap: 18px; pointer-events: none !important; }
+  #photoBar > * { pointer-events: auto; }
+  #shutter { width: 74px; height: 74px; border-radius: 50%; background: var(--red); border: 5px solid #fff; box-shadow: 0 6px 18px rgba(60, 40, 70, .35); padding: 0; }
+  #shutter:hover { background: #d24238; }
+  #photoBar span { background: rgba(53, 34, 43, .78); color: #fff8ea; padding: 5px 14px; border-radius: 999px; font-size: 12.5px; }
+  body.photo #topbar, body.photo #tasks, body.photo #tray, body.photo #workshop, body.photo #figbar, body.photo #tip { display: none !important; }
+  #flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none !important; }
+  #flash.go { animation: flash .45s ease-out; }
+  @keyframes flash { 0% { opacity: .9; } 100% { opacity: 0; } }
+
+  .modal { position: absolute; inset: 0; background: rgba(42, 32, 72, .55); display: grid; place-items: center; z-index: 30; }
+  .modal .box { padding: 18px 18px 14px; max-width: min(920px, 92vw); max-height: 90vh; display: flex; flex-direction: column; gap: 12px; }
+  .modal .box img { max-width: 100%; max-height: calc(90vh - 110px); border-radius: 6px; box-shadow: 0 4px 14px rgba(60, 40, 70, .3); }
+  .modal .row { display: flex; gap: 10px; justify-content: flex-end; align-items: center; }
+  .modal .row a { text-decoration: none; }
+  #help .box { max-width: 620px; line-height: 1.75; }
+  #help h2 { margin: 0 0 6px; color: var(--red2); font-size: 20px; letter-spacing: 1px; }
+  #help ol { margin: 0; padding-left: 22px; }
+  #help li { margin: 5px 0; }
+  #help kbd { background: #fff; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 6px; padding: 0 6px; font: inherit; font-size: 12.5px; }
+  #help .row { margin-top: 12px; }
+  #loading { position: absolute; inset: 0; display: grid; place-items: center; background: #dcd6e6; color: var(--red2); font-size: 18px; font-weight: 700; letter-spacing: 3px; z-index: 50; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three/three.module.js", "papercraft/": "./" } }
+</script>
+</head>
+<body>
+<div id="ui">
+  <div id="topbar">
+    <div class="brand">纸艺圣诞广场</div>
+    <div class="btns">
+      <button id="btnUp" title="让所有纸件立起来">全部立起</button>
+      <button id="btnDown" title="把所有纸件放倒">全部放倒</button>
+      <button id="btnEve" title="切换白天 / 傍晚">傍晚</button>
+      <button id="btnMusic">配乐：关</button>
+      <button id="btnWorkshop">小人工坊</button>
+      <button id="btnPhoto" class="primary">合影</button>
+      <button id="btnHelp">玩法</button>
+      <button id="btnReset" title="清空进度，回到最初的纸页">重置</button>
+    </div>
+  </div>
+
+  <div id="tasks" class="card">
+    <h3>小任务 <small id="taskCount">0/6</small></h3>
+    <ul id="taskList"></ul>
+    <div id="treeStat"></div>
+  </div>
+
+  <div id="tip"></div>
+  <div id="toast"></div>
+
+  <div id="figbar" class="card hidden">
+    <b>纸艺小人</b>
+    <button id="figL">↺ 左转</button><button id="figR">右转 ↻</button>
+    <button id="figUp">放大</button><button id="figDn">缩小</button>
+    <button id="figFace">面向镜头</button>
+    <button id="figEdit">编辑</button>
+    <button id="figDel">删除</button>
+  </div>
+
+  <div id="workshop" class="card hidden">
+    <div class="ws-head"><b>纸艺小人</b><span>挑组件，拼一个纸人</span><button id="wsClose" class="x">×</button></div>
+    <div class="ws-body">
+      <div class="ws-preview"><canvas id="wsCanvas" width="276" height="480"></canvas></div>
+      <div class="ws-side">
+        <div id="wsTabs" class="ws-tabs"></div>
+        <div id="wsOpts" class="ws-opts"></div>
+      </div>
+    </div>
+    <div class="ws-foot"><button id="wsRand">随机</button><button id="wsGo" class="primary">放到广场</button></div>
+  </div>
+
+  <div id="tray" class="card">
+    <div class="tray-head"><b>收纳盒</b><span>按住装饰品拖到圣诞树上；拖出树外就收回来</span></div>
+    <div id="trayItems"></div>
+    <div id="trayEmpty">还是空的。去雪地上捡小装饰品，或者打开礼物盒看看。</div>
+  </div>
+
+  <div id="photoBar" class="hidden">
+    <span>拖动调整角度 · 滚轮缩放 · 右键拖动平移</span>
+    <button id="shutter" title="拍照"></button>
+    <button id="photoBack">返回</button>
+  </div>
+  <div id="flash"></div>
+
+  <div id="photoModal" class="modal hidden">
+    <div class="box card">
+      <img id="photoImg" alt="合影">
+      <div class="row"><a id="photoSave" class="primary" download="纸艺圣诞合影.png"><button class="primary">保存图片</button></a><button id="photoClose">关闭</button></div>
+    </div>
+  </div>
+
+  <div id="help" class="modal hidden">
+    <div class="box card">
+      <h2>纸艺圣诞广场</h2>
+      <ol>
+        <li><b>立起来</b>：纸件都平躺着，点一下就立起来，再点一下放倒。</li>
+        <li><b>开礼物</b>：点礼物盒开盖，里面的东西会弹出来，再点一下收进收纳盒。最大的那份礼物要一层层打开。</li>
+        <li><b>装饰圣诞树</b>：雪地上散着 44 件小装饰品，点一下捡起；从收纳盒里按住拖到树上，松手就挂上。树上的可以再拖动，拖出树外收回。</li>
+        <li><b>拼小人</b>：打开「小人工坊」，用头、帽子、五官、身体、手臂、配饰和纸色拼一个纸人，放到广场上，可以拖动、转方向、放大缩小。</li>
+        <li><b>转视角</b>：在空白处按住左键拖动旋转，滚轮缩放，按住右键（或 <kbd>Shift</kbd>）拖动平移。</li>
+        <li><b>合影</b>：点「合影」隐藏界面，摆好角度按快门，保存图片。</li>
+      </ol>
+      <div class="row"><button id="helpOk" class="primary">开始</button></div>
+    </div>
+  </div>
+
+  <div id="loading">正在折纸…</div>
+</div>
+<script type="module" src="./play.js"></script>
+</body>
+</html>
