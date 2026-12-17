@@ -1,6 +1,7 @@
 // play.js — 可交互的纸艺圣诞广场
 // 玩法：点击躺着的纸件让它立起来；开礼物盒收下小物件；捡起地上的装饰品挂到光秃秃的圣诞树上；
-//       在工坊里用纸艺组件拼小人放到广场；拖动旋转视角；合影留念。
+//       在工坊里用纸艺组件拼小人，或直接选 纸艺主角、抱熊女孩这两个完整角色，放到广场；
+//       广场上的角色都能拖动、转方向、放大缩小、放倒；拖动旋转视角；合影留念。
 import * as THREE from 'three';
 import * as P2 from './lib/paperkit-2d.js';
 import { makeCard, prismFold, hinge } from './lib/paperkit-3d.js';
@@ -14,7 +15,7 @@ import * as K from './pieces.js';
 import { ORNAMENTS, ORNAMENT_IDS, GROUND_KINDS, GIFT_KINDS, ornamentIcon } from './ornaments.js';
 import { GROUPS, DEFAULT_FIGURE, figurePiece, figureIcon } from './figure.js';
 
-const { PI, TAU, rng, mix, rgba, D, C, TREE, GUEST, GIFT, HOUSE, GATE, PATH, lerp, pathOf, fillPoly, circ, roundPoly, starPts, bowAt, sparkle, grain, pattern, wrapPaint, lidPaint, bowPiece, buildPaper, buildHeroGift, bannerPiece, treeGeom, pinePiece, pinkTreePiece, canePiece, lanternPiece, snowmanPiece, bushPiece, driftPiece, rockPiece, fencePiece, reindeerPiece, bunnyPiece, nutcrackerPiece, trainPiece, sledPiece, archGatePiece, gingerbreadHouse, starPiece } = K;
+const { PI, TAU, rng, mix, rgba, D, C, TREE, GUEST, GIFT, HOUSE, GATE, PATH, lerp, pathOf, fillPoly, circ, roundPoly, starPts, bowAt, sparkle, grain, pattern, wrapPaint, lidPaint, bowPiece, buildPaper, buildHeroGift, bannerPiece, treeGeom, pinePiece, pinkTreePiece, canePiece, lanternPiece, snowmanPiece, bushPiece, driftPiece, rockPiece, fencePiece, reindeerPiece, bunnyPiece, nutcrackerPiece, trainPiece, sledPiece, archGatePiece, gingerbreadHouse, starPiece, paperPiece } = K;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const $ = (id) => document.getElementById(id);
 
@@ -45,6 +46,15 @@ if (state.inv.star) { state.inv.ice = (state.inv.ice || 0) + state.inv.star; del
 for (const rec of state.tree) if (rec.kind === 'star') rec.kind = 'ice';
 state.inv.topstar = state.topper ? 0 : (state.inv.topstar || state.hero >= 5) ? 1 : 0;
 state.hero = state.topper || state.inv.topstar ? 5 : state.hero ? 4 : 0;
+// 纸艺主角 and the girl are workshop figures like any other: first visits and older saves find the two regulars where they stood
+const CAST = { paper: { name: '纸艺主角', scale: 1.6 }, guest: { name: '抱熊女孩', scale: 1.1 } };
+if (!Array.isArray(state.figs)) state.figs = [];
+if (!state.cast) {
+  state.cast = true;
+  for (const [cast, x, z, yaw] of [['paper', GUEST.x, GUEST.z, 0.1], ['guest', -2.9, -3.65, 0.09]]) {
+    state.figs.push({ id: state.figs.reduce((m, f) => Math.max(m, f.id), 0) + 1, cast, x, z, yaw, scale: CAST[cast].scale });
+  }
+}
 state.music = false;   // browsers only start audio after a click, so every visit begins with the music off
 let saveT = 0;
 const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 1, ...state })); } catch (e) { /* storage unavailable */ } }, 200); };
@@ -103,7 +113,6 @@ H.printGround((t) => {
 
 // ------------------------------------------------------------------------------------------------ the world
 const label = (h, text) => { h.label = text; return h; };
-const paper = label(buildPaper(H, { x: GUEST.x, z: GUEST.z, yaw: 0.1, scale: 1.6, flat: true }).h, '纸艺主角');
 const hero = buildHeroGift(H, { x: GIFT.x, z: GIFT.z, yaw: 0.06, scale: 1.35, single: true });
 label(hero.h, '大礼物');
 
@@ -305,7 +314,6 @@ if (TEST) {
 }
 
 const [guestPts, guestPaint] = winterGuest();
-const guest = label(H.popup(guestPts, guestPaint, { x: -2.9, z: -3.65, yaw: 0.09, level: true, res: 2.5, scale: 1.1 }), '抱熊女孩');
 // Include the house, hillside, lamps and all the other late additions.
 for (const h of H.hinges) addPick(h.pivot, { hinge: h });
 const garland = decorateTree(treeMeshes, TREE_G.strings);
@@ -395,7 +403,7 @@ function describe(hit) {
     if (a.type === 'item') return a.gift.open ? `${ORNAMENTS[a.item.kind].name} · 点击收进收纳盒` : '礼物盒 · 先把盖子打开';
     if (a.type === 'hero' || a.type === 'star') return !hero.h.open ? '大礼物 · 点击立起' : heroStage === 0 ? '点击打开大礼物' : heroStage === 4 ? '树顶星 · 点击收下' : '空礼盒 · 点击放倒';
     if (a.type === 'topper') return '树顶星';
-    if (a.type === 'figure') return a.fig.h.open < 0.5 ? '纸艺小人 · 点击立起' : '纸艺小人 · 拖动移动，点击选中';
+    if (a.type === 'figure') return `${figName(a.fig)} · ${a.fig.h.open < 0.5 ? '点击立起' : '拖动移动，点击选中'}`;
   }
   if (hit.orn) return `${ORNAMENTS[hit.orn.kind].name} · 拖动移位，拖出树外收回`;
   if (hit.hinge) { const n = hit.hinge.label || '纸件'; return hit.hinge.open < 0.5 ? `${n} · 点击立起` : `${n} · 点击放倒`; }
@@ -439,7 +447,7 @@ const TASKS = [
   { id: 'gift', text: '打开 3 个礼物盒', test: () => state.tasks.gifts >= 3 },
   { id: 'tree', text: '给圣诞树挂上 12 件装饰', test: () => state.tree.length >= 12 },
   { id: 'top', text: '把星星挂上树顶', test: () => state.topper },
-  { id: 'fig', text: '拼一个纸艺小人', test: () => state.figs.length >= 1 },
+  { id: 'fig', text: '拼一个纸艺小人', test: () => state.figs.some((f) => !f.cast) },
   { id: 'photo', text: '拍一张合影', test: () => state.tasks.photos >= 1 },
 ];
 function renderTasks() {
@@ -615,22 +623,42 @@ function endOrnDrag() {
 // ---- figures
 const figs = [];
 let selFig = null;
-// a clear patch of snow in front of the tree for a new figure: open, off the path, not hiding 主角 or the big gift
-function figSpot() {
+const figName = (fig) => (fig.f.cast ? CAST[fig.f.cast].name : '纸艺小人');
+// a clear patch of snow in front of the tree for a new figure: off the path, clear of the gifts and the tree, and its card
+// (a thin upright strip) cutting through no scenery, no ornament on the snow and no other figure
+function figSpot(scale = 1) {
+  const w = 1.15 * scale;
+  const clear = (x, z, a, b, r) => { const dx = a - x, t = Math.max(-w, Math.min(w, dx)); return Math.hypot(dx - t, z - b) > r; };
+  const open = (x, z) => PATH.dist(x, z) > 1.7 && taken.every(([a, b, c]) => clear(x, z, a, b, c > 1 ? c + 0.2 : c * 0.8 + 0.2))   // low drifts and bushes may stand close behind it
+    && Math.hypot(TREE.x - x, TREE.z - z) > 5 && Math.hypot(GIFT.x - x, GIFT.z - z) > 4.2
+    && GIFT_DEFS.every((d) => Math.hypot(d.x - x, d.z - z) > d.w / 2 + 1.3)
+    && groundOrns.every((o) => o.gone || clear(x, z, o.holder.position.x, o.holder.position.z + 0.4, 0.95));
   let best = null;
-  for (let z = 0.5; z >= -8; z -= 1.5) for (let x = -12; x <= 12; x += 1.5) {
-    if (!free(x, z, 1.0, 1.2) || Math.hypot(GUEST.x - x, GUEST.z - z) < 3.8 || Math.hypot(GIFT.x - x, GIFT.z - z) < 4.2) continue;
-    if (!figs.every((g) => Math.hypot(g.f.x - x, g.f.z - z) > 2.6)) continue;
-    const d = Math.hypot(x + 1.5, z + 3.5) + Math.abs(x + 1.5) * 0.3;
+  const C = H.camera.position;
+  for (let z = 1; z >= -7.5; z -= 0.5) for (let x = -12; x <= 12; x += 0.5) {
+    if (!open(x, z) || !figs.every((g) => Math.hypot(g.f.x - x, g.f.z - z) > 2.4 + Math.max(0, g.f.scale - 1) * 1.2)) continue;
+    let d = Math.hypot(x + 1.2, z + 1.8) + Math.abs(x + 1.2) * 0.3;
+    for (const g of figs) {   // seen from the camera: not in front of someone, and not hidden behind
+      const dx = x - g.f.x, dz = z - g.f.z, cx = C.x - g.f.x, cz = C.z - g.f.z, cl = Math.hypot(cx, cz) || 1;
+      const along = (dx * cx + dz * cz) / cl, across = Math.abs(dx * cz - dz * cx) / cl;
+      const ov = 1.25 * (g.f.scale + scale) - across;   // how much the two cards would overlap on screen
+      if (ov > 0) d += (along > 0 ? 3 : 1.5) * ov;
+    }
     if (!best || d < best.d) best = { x, z, d };
   }
-  return best || { x: -3.4, z: -1.2 };
+  return best || { x: -3.4 + (figs.length % 6) * 1.8, z: -1.2 + Math.floor(figs.length / 6) * 1.8 };
 }
 function addFigure(f, raise = true) {
-  const [pts, paint] = figurePiece(f.parts);
-  const card = makeCard(pts, { paper: H.paper, thickness: 0.08, edgeWidth: 0.08, pxPerUnit: 56, effects: 1, seed: 900 + f.id, back: 'mirror', paint });
-  const h = label(H.popup(null, null, { node: card, height: 5.6 * f.scale, x: f.x, z: f.z, yaw: f.yaw, scale: f.scale }), '纸艺小人');
+  let h, card;
+  if (f.cast === 'paper') { const k = buildPaper(H, { x: f.x, z: f.z, yaw: f.yaw, scale: f.scale, flat: true }); h = k.h; card = k.node; }   // the complete paper model
+  else if (f.cast === 'guest') { h = H.popup(guestPts, guestPaint, { x: f.x, z: f.z, yaw: f.yaw, level: true, res: 2.5, scale: f.scale }); card = h.pivot.children[0]; }
+  else {
+    const [pts, paint] = figurePiece(f.parts);
+    card = makeCard(pts, { paper: H.paper, thickness: 0.08, edgeWidth: 0.08, pxPerUnit: 56, effects: 1, seed: 900 + f.id, back: 'mirror', paint });
+    h = H.popup(null, null, { node: card, height: 5.6 * f.scale, x: f.x, z: f.z, yaw: f.yaw, scale: f.scale });
+  }
   const fig = { f, h, card };
+  h.label = figName(fig);
   addPick(card, { act: { type: 'figure', fig } });
   figs.push(fig);
   if (raise) H.fold(h, true, 0.05);
@@ -638,12 +666,16 @@ function addFigure(f, raise = true) {
 }
 function removeFigure(fig) {
   dropPick(fig.card); fig.h.group.removeFromParent();
+  const hi = H.hinges.indexOf(fig.h); if (hi >= 0) H.hinges.splice(hi, 1);
   const i = figs.indexOf(fig); if (i >= 0) figs.splice(i, 1);
   const j = state.figs.indexOf(fig.f); if (j >= 0) state.figs.splice(j, 1);
   if (selFig === fig) selectFig(null);
   if (ws.edit === fig) ws.edit = null;
 }
-function selectFig(fig) { selFig = fig; $('figbar').classList.toggle('hidden', !fig || photoMode); }
+function selectFig(fig) {
+  selFig = fig; $('figbar').classList.toggle('hidden', !fig || photoMode);
+  if (fig) { $('figbar').querySelector('b').textContent = figName(fig); $('figEdit').classList.toggle('hidden', !!fig.f.cast); }
+}
 function moveFig(cx, cy) {
   const fig = selFig; if (!fig) return;
   setRay(cx, cy);
@@ -777,20 +809,35 @@ function click(hit) {
 }
 
 // ------------------------------------------------------------------------------------------------ workshop
-const ws = { open: false, parts: { ...DEFAULT_FIGURE }, group: 'head', edit: null, icons: new Map() };
+const ws = { open: false, parts: { ...DEFAULT_FIGURE }, group: 'cast', cast: 'paper', edit: null, icons: new Map() };
 const wsIcon = (key, id) => { const k = key + ':' + id; if (!ws.icons.has(k)) ws.icons.set(k, figureIcon({ ...DEFAULT_FIGURE, [key]: id }, 24)); return ws.icons.get(k); };
+// the complete characters: one flat print each, used for the option tile and the preview
+const wsCastIcon = (id) => { const k = 'cast:' + id; if (!ws.icons.has(k)) { const [pts, paint] = id === 'paper' ? paperPiece() : [guestPts, guestPaint]; ws.icons.set(k, P2.printCard(pts, { pxPerUnit: 60, paint, seed: 7 }).canvas); } return ws.icons.get(k); };
+const wsMode = () => { const cast = ws.group === 'cast'; $('wsHint').textContent = cast ? '选一个完整角色，放到广场' : '挑组件，拼一个纸人'; $('wsRand').classList.toggle('hidden', cast); };
 function wsPreview() {
-  const src = figureIcon(ws.parts, 60), c = $('wsCanvas'), g = c.getContext('2d');
+  const src = ws.group === 'cast' ? wsCastIcon(ws.cast) : figureIcon(ws.parts, 60), c = $('wsCanvas'), g = c.getContext('2d');
   g.clearRect(0, 0, c.width, c.height);
   const s = Math.min(c.width / src.width, c.height / src.height);
   g.drawImage(src, (c.width - src.width * s) / 2, (c.height - src.height * s) / 2, src.width * s, src.height * s);
 }
 function wsTabs() {
   const box = $('wsTabs'); box.innerHTML = '';
-  for (const G of GROUPS) { const b = document.createElement('button'); b.textContent = G.name; if (G.key === ws.group) b.className = 'on'; b.onclick = () => { ws.group = G.key; wsTabs(); wsOpts(); }; box.appendChild(b); }
+  for (const G of [{ key: 'cast', name: '完整角色' }, ...GROUPS]) { const b = document.createElement('button'); b.textContent = G.name; if (G.key === ws.group) b.className = 'on'; b.onclick = () => { ws.group = G.key; wsMode(); wsTabs(); wsOpts(); wsPreview(); }; box.appendChild(b); }
 }
 function wsOpts() {
-  const box = $('wsOpts'), G = GROUPS.find((g) => g.key === ws.group); box.innerHTML = '';
+  const box = $('wsOpts'); box.innerHTML = '';
+  if (ws.group === 'cast') {
+    box.classList.remove('colors');
+    for (const [id, c] of Object.entries(CAST)) {
+      const d = document.createElement('div'); d.className = 'opt' + (ws.cast === id ? ' sel' : '');
+      const src = wsCastIcon(id), cv = document.createElement('canvas'); cv.width = 92; cv.height = 152;
+      const s = Math.min(92 / src.width, 152 / src.height); cv.getContext('2d').drawImage(src, (92 - src.width * s) / 2, (152 - src.height * s) / 2, src.width * s, src.height * s);
+      d.appendChild(cv); d.appendChild(document.createTextNode(c.name));
+      d.onclick = () => { ws.cast = id; wsOpts(); wsPreview(); }; box.appendChild(d);
+    }
+    return;
+  }
+  const G = GROUPS.find((g) => g.key === ws.group);
   if (G.colors) {
     box.classList.add('colors');
     for (const [col, name] of G.colors) {
@@ -811,7 +858,11 @@ function wsOpts() {
 function setWorkshop(on, fig = null) {
   ws.open = on; ws.edit = fig;
   $('workshop').classList.toggle('hidden', !on);
-  if (on) { if (fig) ws.parts = { ...fig.f.parts }; $('wsGo').textContent = fig ? '保存修改' : '放到广场'; wsTabs(); wsOpts(); wsPreview(); }
+  if (on) {
+    if (fig) { ws.parts = { ...fig.f.parts }; if (ws.group === 'cast') ws.group = 'head'; }   // only a built figure can be edited
+    $('wsGo').textContent = fig ? '保存修改' : '放到广场';
+    wsMode(); wsTabs(); wsOpts(); wsPreview();
+  }
 }
 
 // ------------------------------------------------------------------------------------------------ photo
@@ -915,22 +966,25 @@ if (TEST) { $('ui').style.display = 'none'; H.setOpen(true); window.__ready = tr
   $('wsGo').onclick = () => {
     if (ws.edit) { const old = ws.edit, f = old.f; removeFigure(old); const nf = addFigure({ ...f, parts: { ...ws.parts } }, true); selectFig(nf); toast('已更新'); }
     else {
-      if (state.figs.length >= 10) return toast('广场上的小人太多啦（最多 10 个），先删掉一个');
-      const spot = figSpot();
+      if (state.figs.length >= 12) return toast('广场上的角色太多啦（最多 12 个），先删掉一个');
+      const cast = ws.group === 'cast' ? ws.cast : null, scale = cast ? CAST[cast].scale : 1, spot = figSpot(scale);
       const id = state.figs.reduce((m, f) => Math.max(m, f.id), 0) + 1;
-      const f = { id, parts: { ...ws.parts }, x: spot.x, z: spot.z, yaw: yawTo(spot.x, spot.z), scale: 1 };
+      const f = cast
+        ? { id, cast, x: spot.x, z: spot.z, yaw: yawTo(spot.x, spot.z), scale }
+        : { id, parts: { ...ws.parts }, x: spot.x, z: spot.z, yaw: yawTo(spot.x, spot.z), scale };
       state.figs.push(f); selectFig(addFigure(f, true)); toast('已放到广场，拖动可以移动');
     }
     setWorkshop(false); checkTasks(); save();
   };
   const turn = (d) => { const fig = selFig; if (!fig) return; fig.f.yaw += d; fig.h.group.rotation.y = fig.f.yaw; save(); };
-  const resize = (d) => { const fig = selFig; if (!fig) return; fig.f.scale = clamp(+(fig.f.scale + d).toFixed(2), 0.6, 1.6); fig.card.scale.setScalar(fig.f.scale); save(); };
+  const resize = (d) => { const fig = selFig; if (!fig) return; fig.f.scale = clamp(+(fig.f.scale + d).toFixed(2), 0.6, fig.f.cast ? 2.4 : 1.6); fig.card.scale.setScalar(fig.f.scale); save(); };
   $('figL').onclick = () => turn(0.26); $('figR').onclick = () => turn(-0.26);
   $('figUp').onclick = () => resize(0.1); $('figDn').onclick = () => resize(-0.1);
   $('figFace').onclick = () => { const fig = selFig; if (!fig) return; fig.f.yaw = yawTo(fig.f.x, fig.f.z); fig.h.group.rotation.y = fig.f.yaw; save(); };
-  $('figEdit').onclick = () => { if (selFig) setWorkshop(true, selFig); };
+  $('figEdit').onclick = () => { if (selFig && !selFig.f.cast) setWorkshop(true, selFig); };
   $('figDel').onclick = () => { if (selFig) { removeFigure(selFig); renderTasks(); save(); } };
 
+  for (const f of state.figs) addFigure(f, false);   // saved figures (the two regulars among them) lie flat until the world rises
   if (hasSave) {
     // a returning visitor finds the square standing, with everything where they left it
     const mo = Math.max(1e-6, ...H.hinges.map((h) => h.order));
@@ -946,17 +1000,16 @@ if (TEST) { $('ui').style.display = 'none'; H.setOpen(true); window.__ready = tr
     const hung = state.tree; state.tree = [];
     for (const rec of hung) if (ORNAMENTS[rec.kind] && treeMeshes[rec.k]) placeOnTree(rec.kind, rec, true);
     if (state.topper) { topH.group.visible = true; topH.reset(1); }
-    for (const f of state.figs) addFigure(f, true);
   } else {
     // first visit: the page lies flat; the tree and 主角 stand up first so the goal is in view
-    H.fold(treeHs[0], true, 0.9); H.fold(treeHs[1], true, 0.9); H.fold(paper, true, 1.4); H.fold(guest,true,1.55);
-    H.fold(hero.h,true,1.65);
-
+    H.fold(treeHs[0], true, 0.9); H.fold(treeHs[1], true, 0.9);
+    figs.forEach((fig, i) => H.fold(fig.h, true, 1.4 + i * 0.15));
+    H.fold(hero.h, true, 1.65);
   }
   hero.starC.visible = heroStage === 4;
   syncEve(); renderTray(); renderTasks();
   if (eveK > 0) applySky();
   if (!state.helped) $('help').classList.remove('hidden');
-  window.__play = { H, state, cam, goal, pick, click, describe, gifts, hero, paper, guest, figs, groundOrns, treeHs, treeMeshes, placed, topH, ws, setWorkshop, setPhoto, shoot, give, placeOnTree, placeTopper, checkTasks, get drag() { return drag; }, get heroStage() { return heroStage; }, get selFig() { return selFig; } };
+  window.__play = { H, state, cam, goal, pick, click, describe, gifts, hero, figs, groundOrns, treeHs, treeMeshes, placed, topH, ws, setWorkshop, setPhoto, shoot, give, placeOnTree, placeTopper, checkTasks, get drag() { return drag; }, get heroStage() { return heroStage; }, get selFig() { return selFig; } };
   window.__ready = true;
 }

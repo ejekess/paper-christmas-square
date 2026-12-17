@@ -146,6 +146,30 @@ export function buildPaper(H, { x, z, yaw = 0, scale = 1.1, flat = false }) {
   return { h, node, head, arms };
 }
 
+/** 纸艺主角 as ONE flat die cut: the workshop's option tile and preview (the figure placed on the square is the paper
+ *  model above). Mirrors the flat parts of buildPaper: legs, dress, arms, head, bow. */
+export function paperPiece() {
+  return P2.drawnPiece((g, ink) => {
+    for (const sx of [-0.27, 0.27]) { g.save(); g.translate(sx, 0); g.fillStyle = ink(C.white); D.rect(g, -0.17, 0.12, 0.34, 0.52, 0.1); D.rect(g, -0.21, 0, 0.42, 0.24, 0.1); g.restore(); }
+    g.fillStyle = ink(C.red); D.poly(g, roundPoly([[-0.42, 1.86], [0.42, 1.86], [0.56, 0.5], [-0.56, 0.5]], 0.07));
+    g.fillStyle = ink(C.white); D.rect(g, -0.55, 0.5, 1.1, 0.2, 0.07);
+    D.poly(g, roundPoly([[-0.4, 1.87], [-0.02, 1.87], [-0.22, 1.56]], 0.05)); D.poly(g, roundPoly([[0.4, 1.87], [0.02, 1.87], [0.22, 1.56]], 0.05));
+    g.fillStyle = ink(C.gold, 'print'); for (const y of [1.36, 1.12, 0.88]) D.ell(g, 0, y, 0.06, 0.06);
+    for (const s of [-1, 1]) { g.save(); g.translate(s * 0.582, 0.8); g.fillStyle = ink(C.white); D.rect(g, -0.15, 0.1, 0.3, 0.72, 0.14); g.fillStyle = ink(C.red); D.rect(g, -0.17, 0.56, 0.34, 0.3, 0.1); g.restore(); }
+    g.save(); g.translate(0, 1.7);
+    const ear = (s) => roundPoly([[s * 0.92, 0.95], [s * 0.68, 1.8], [s * 0.18, 1.5]], 0.09);
+    g.fillStyle = ink(C.white); fillPoly(g, ear(-1)); fillPoly(g, ear(1)); D.ell(g, 0, 0.85, 1.05, 0.85);
+    g.fillStyle = ink(C.ink, 'print'); D.ell(g, -0.44, 0.72, 0.09, 0.125); D.ell(g, 0.44, 0.72, 0.09, 0.125);
+    g.fillStyle = ink(C.gold, 'print'); D.ell(g, 0, 0.53, 0.13, 0.09);
+    g.fillStyle = ink('#ffffff', 'print'); D.ell(g, -0.47, 0.77, 0.026, 0.036); D.ell(g, 0.41, 0.77, 0.026, 0.036);
+    g.strokeStyle = ink(C.ink, 'print'); g.lineWidth = 0.045; g.lineCap = 'round';
+    for (const s of [-1, 1]) for (const [x0, y0, x1, y1] of [[0.6, 0.66, 0.93, 0.8], [0.62, 0.55, 0.95, 0.55], [0.58, 0.44, 0.76, 0.3]]) { g.beginPath(); g.moveTo(s * x0, y0); g.lineTo(s * x1, y1); g.stroke(); }
+    g.restore();
+    g.save(); g.translate(0.62, 2.99); g.fillStyle = ink(C.red); fillPoly(g, BOW_L); fillPoly(g, BOW_R); g.restore();
+    g.save(); g.translate(0.62, 2.75); g.fillStyle = ink(C.redDark); D.ell(g, 0, 0.25, 0.15, 0.17); g.restore();
+  }, { w: 2.8, h: 3.7, res: 110, name: '纸艺主角' });
+}
+
 // ------------------------------------------------------------------------------------------------ the hero gift: a box in a box in a box, and a little star
 export function starPiece(R = 0.36) {
   const pts = roundPoly(starPts(0, 0, R, R * 0.52), R * 0.13);

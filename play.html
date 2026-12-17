@@ -54,8 +54,8 @@
   .chip.bump { animation: bump .4s; }
   @keyframes bump { 0% { transform: scale(1); } 40% { transform: scale(1.25) rotate(-6deg); } 100% { transform: scale(1); } }
 
-  #figbar { position: absolute; left: 50%; bottom: 132px; transform: translateX(-50%); padding: 10px 14px; display: flex; gap: 8px; align-items: center; }
-  #figbar b { color: var(--red2); margin-right: 4px; }
+  #figbar { position: absolute; left: 50%; bottom: 132px; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); padding: 10px 14px; display: flex; gap: 8px; align-items: center; }
+  #figbar b { color: var(--red2); margin-right: 4px; white-space: nowrap; }
 
   #workshop { position: absolute; right: 16px; top: 64px; width: 392px; max-height: calc(100vh - 200px); padding: 14px 16px 12px; display: flex; flex-direction: column; gap: 10px; }
   .ws-head { display: flex; align-items: baseline; gap: 10px; }
@@ -198,7 +198,7 @@
   </div>
 
   <div id="workshop" class="card hidden">
-    <div class="ws-head"><b>纸艺小人</b><span>挑组件，拼一个纸人</span><button id="wsClose" class="x">×</button></div>
+    <div class="ws-head"><b>小人工坊</b><span id="wsHint">选一个完整角色，放到广场</span><button id="wsClose" class="x">×</button></div>
     <div class="ws-body">
       <div class="ws-preview"><canvas id="wsCanvas" width="276" height="480"></canvas></div>
       <div class="ws-side">
@@ -237,7 +237,7 @@
         <li><b>开礼物</b>：点礼物盒开盖，里面的东西会弹出来，再点一下收进收纳盒。最大礼盒里藏着唯一的树顶星。</li>
         <li><b>装饰圣诞树</b>：雪地里藏着小装饰品，点一下捡起；从收纳盒里按住拖到树上，松手就挂上。树上的可以再拖动，拖出树外收回。轻点收纳盒里的树顶星也可以直接挂好。</li>
         <li><b>圣诞夜</b>：切到夜晚，点「彩灯」选择缤纷、暖金或冰晶灯串。</li>
-        <li><b>拼小人</b>：打开「小人工坊」，用头、帽子、五官、身体、手臂、配饰和纸色拼一个纸人，放到广场上，可以拖动、转方向、放大缩小。</li>
+        <li><b>小人工坊</b>：打开「小人工坊」，可以选 纸艺主角、抱熊女孩这样的完整角色直接放到广场，也可以用头、帽子、五官、身体、手臂、配饰和纸色拼一个自己的纸人。广场上的每个角色都能拖动、转方向、放大缩小、放倒或删除。</li>
         <li><b>转视角</b>：手机上单指拖动旋转，双指缩放或平移。电脑上按住左键拖动旋转，滚轮缩放，按住右键（或 <kbd>Shift</kbd>）拖动平移。</li>
         <li><b>合影</b>：点「合影」隐藏界面，摆好角度按快门，保存图片。</li>
       </ol>
