@@ -1,6 +1,6 @@
 // play.js — 可交互的纸艺圣诞广场
 // 玩法：点击躺着的纸件让它立起来；开礼物盒收下小物件；捡起地上的装饰品挂到光秃秃的圣诞树上；
-//       在工坊里用纸艺组件拼小人，或直接选 纸艺主角、抱熊女孩这两个完整角色，放到广场；
+//       在工坊里用纸艺组件拼小人，或直接选一个完整角色（cast/ 目录里一个文件一个角色，play.js 不认识它们中的任何一个）；
 //       广场上的角色都能拖动、转方向、放大缩小、放倒；拖动旋转视角；合影留念。
 import * as THREE from 'three';
 import * as P2 from './lib/paperkit-2d.js';
@@ -9,13 +9,13 @@ import { createLife } from './lib/paper-life.js';
 import { FlapSpring, polarCameraPos } from './lib/paper-motion.js';
 import { createHarness, MOODS } from './harness.js';
 import { FeltPianoPlayer } from './lib/paper-music.js';
-import { winterGuest } from './winter-guest.js';
 import { decorateTree, lightModes, starGlow, makeCelebration } from './festive.js';
+import CAST from './cast/index.js';   // every complete character: one file each in cast/, listed by build.mjs
 import * as K from './pieces.js';
 import { ORNAMENTS, ORNAMENT_IDS, GROUND_KINDS, GIFT_KINDS, ornamentIcon } from './ornaments.js';
 import { GROUPS, DEFAULT_FIGURE, figurePiece, figureIcon } from './figure.js';
 
-const { PI, TAU, rng, mix, rgba, D, C, TREE, GUEST, GIFT, HOUSE, GATE, PATH, lerp, pathOf, fillPoly, circ, roundPoly, starPts, bowAt, sparkle, grain, pattern, wrapPaint, lidPaint, bowPiece, buildPaper, buildHeroGift, bannerPiece, treeGeom, pinePiece, pinkTreePiece, canePiece, lanternPiece, snowmanPiece, bushPiece, driftPiece, rockPiece, fencePiece, reindeerPiece, bunnyPiece, nutcrackerPiece, trainPiece, sledPiece, archGatePiece, gingerbreadHouse, starPiece, paperPiece } = K;
+const { PI, TAU, rng, mix, rgba, D, C, TREE, GUEST, GIFT, HOUSE, GATE, PATH, lerp, pathOf, fillPoly, circ, roundPoly, starPts, bowAt, sparkle, grain, pattern, wrapPaint, lidPaint, bowPiece, buildHeroGift, bannerPiece, treeGeom, pinePiece, pinkTreePiece, canePiece, lanternPiece, snowmanPiece, bushPiece, driftPiece, rockPiece, fencePiece, reindeerPiece, bunnyPiece, nutcrackerPiece, trainPiece, sledPiece, archGatePiece, gingerbreadHouse, starPiece } = K;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const $ = (id) => document.getElementById(id);
 
@@ -46,14 +46,15 @@ if (state.inv.star) { state.inv.ice = (state.inv.ice || 0) + state.inv.star; del
 for (const rec of state.tree) if (rec.kind === 'star') rec.kind = 'ice';
 state.inv.topstar = state.topper ? 0 : (state.inv.topstar || state.hero >= 5) ? 1 : 0;
 state.hero = state.topper || state.inv.topstar ? 5 : state.hero ? 4 : 0;
-// 纸艺主角 and the girl are workshop figures like any other: first visits and older saves find the two regulars where they stood
-const CAST = { paper: { name: '纸艺主角', scale: 1.6 }, guest: { name: '抱熊女孩', scale: 1.1 } };
+// The complete characters are workshop figures like any other. A first visit, and saves from before they were figures,
+// find the ones with a home position standing where they always stood.
+const CAST_BY_ID = Object.fromEntries(CAST.map((c) => [c.id, c]));
 if (!Array.isArray(state.figs)) state.figs = [];
+state.figs = state.figs.filter((f) => !f.cast || CAST_BY_ID[f.cast]);   // a character whose file is gone takes its figures with it
+const nextFigId = () => state.figs.reduce((m, f) => Math.max(m, f.id), 0) + 1;
 if (!state.cast) {
   state.cast = true;
-  for (const [cast, x, z, yaw] of [['paper', GUEST.x, GUEST.z, 0.1], ['guest', -2.9, -3.65, 0.09]]) {
-    state.figs.push({ id: state.figs.reduce((m, f) => Math.max(m, f.id), 0) + 1, cast, x, z, yaw, scale: CAST[cast].scale });
-  }
+  for (const c of CAST) if (c.home) state.figs.push({ id: nextFigId(), cast: c.id, x: c.home.x, z: c.home.z, yaw: c.home.yaw ?? 0, scale: c.scale });
 }
 state.music = false;   // browsers only start audio after a click, so every visit begins with the music off
 let saveT = 0;
@@ -209,8 +210,9 @@ if (TEST) {
     cane: P(...canePiece(), { cross: true, label: '糖果杖' }), lantern: P(...lanternPiece(), { cross: true, label: '路灯' }),
     fence: P(...fencePiece(), { label: '栅栏' }), reindeer: P(...reindeerPiece(), { label: '驯鹿' }), bunny: P(...bunnyPiece(), { label: '兔子' }),
   };
-  // keep-out discs: the tree, 主角, the house, the gate, the big gift, the cast; `taken` grows as pieces are placed
-  const keep = [[-2.9,-3.65,1.8], [TREE.x, TREE.z, 7.4], [GUEST.x + 1.7, GUEST.z + 0.4, 5.0], [HOUSE.x, HOUSE.z, 6.2], [GATE.x, GATE.z, 5], [9.8, -7.8, 2.6], [-14.6, -7.6, 4.4], [GIFT.x, GIFT.z, 3.6]];
+  // keep-out discs: the tree, the house, the gate, the big gift, the cast (wherever a character stands on a first visit); `taken` grows as pieces are placed
+  const keep = [[TREE.x, TREE.z, 7.4], [GUEST.x + 1.7, GUEST.z + 0.4, 5.0], [HOUSE.x, HOUSE.z, 6.2], [GATE.x, GATE.z, 5], [9.8, -7.8, 2.6], [-14.6, -7.6, 4.4], [GIFT.x, GIFT.z, 3.6]];
+  for (const c of CAST) if (c.home) keep.push([c.home.x, c.home.z, 1.8]);
   for (const d of GIFT_DEFS) keep.push([d.x, d.z, d.w / 2 + 1.1]);
   free = (x, z, r, pathR = 1.7) => keep.every(([a, b, c]) => Math.hypot(x - a, z - b) > c + r) && PATH.dist(x, z) > pathR + r && taken.every(([a, b, c]) => Math.hypot(x - a, z - b) > r + c);
   const stamp = (p, x, z, o = {}) => { const h = H.popup(p.pts, null, { x, z, materials: p.mat, cross: o.cross, scale: o.scale ?? 1, sway: o.sway ?? 0, yaw: o.yaw ?? null }); h.label = p.label; taken.push([x, z, 1.3]); return h; };
@@ -313,7 +315,6 @@ if (TEST) {
   life.reset(H.target);
 }
 
-const [guestPts, guestPaint] = winterGuest();
 // Include the house, hillside, lamps and all the other late additions.
 for (const h of H.hinges) addPick(h.pivot, { hinge: h });
 const garland = decorateTree(treeMeshes, TREE_G.strings);
@@ -623,7 +624,7 @@ function endOrnDrag() {
 // ---- figures
 const figs = [];
 let selFig = null;
-const figName = (fig) => (fig.f.cast ? CAST[fig.f.cast].name : '纸艺小人');
+const figName = (fig) => CAST_BY_ID[fig.f.cast]?.name ?? '纸艺小人';
 // a clear patch of snow in front of the tree for a new figure: off the path, clear of the gifts and the tree, and its card
 // (a thin upright strip) cutting through no scenery, no ornament on the snow and no other figure
 function figSpot(scale = 1) {
@@ -650,8 +651,8 @@ function figSpot(scale = 1) {
 }
 function addFigure(f, raise = true) {
   let h, card;
-  if (f.cast === 'paper') { const k = buildPaper(H, { x: f.x, z: f.z, yaw: f.yaw, scale: f.scale, flat: true }); h = k.h; card = k.node; }   // the complete paper model
-  else if (f.cast === 'guest') { h = H.popup(guestPts, guestPaint, { x: f.x, z: f.z, yaw: f.yaw, level: true, res: 2.5, scale: f.scale }); card = h.pivot.children[0]; }
+  const c = CAST_BY_ID[f.cast];
+  if (c) ({ h, card } = c.build(H, { x: f.x, z: f.z, yaw: f.yaw, scale: f.scale }));   // a complete character: its own file builds it
   else {
     const [pts, paint] = figurePiece(f.parts);
     card = makeCard(pts, { paper: H.paper, thickness: 0.08, edgeWidth: 0.08, pxPerUnit: 56, effects: 1, seed: 900 + f.id, back: 'mirror', paint });
@@ -809,10 +810,10 @@ function click(hit) {
 }
 
 // ------------------------------------------------------------------------------------------------ workshop
-const ws = { open: false, parts: { ...DEFAULT_FIGURE }, group: 'cast', cast: 'paper', edit: null, icons: new Map() };
+const ws = { open: false, parts: { ...DEFAULT_FIGURE }, group: CAST.length ? 'cast' : 'head', cast: CAST[0]?.id ?? null, edit: null, icons: new Map() };
 const wsIcon = (key, id) => { const k = key + ':' + id; if (!ws.icons.has(k)) ws.icons.set(k, figureIcon({ ...DEFAULT_FIGURE, [key]: id }, 24)); return ws.icons.get(k); };
 // the complete characters: one flat print each, used for the option tile and the preview
-const wsCastIcon = (id) => { const k = 'cast:' + id; if (!ws.icons.has(k)) { const [pts, paint] = id === 'paper' ? paperPiece() : [guestPts, guestPaint]; ws.icons.set(k, P2.printCard(pts, { pxPerUnit: 60, paint, seed: 7 }).canvas); } return ws.icons.get(k); };
+const wsCastIcon = (id) => { const k = 'cast:' + id; if (!ws.icons.has(k)) { const [pts, paint] = CAST_BY_ID[id].icon(); ws.icons.set(k, P2.printCard(pts, { pxPerUnit: 60, paint, seed: 7 }).canvas); } return ws.icons.get(k); };
 const wsMode = () => { const cast = ws.group === 'cast'; $('wsHint').textContent = cast ? '选一个完整角色，放到广场' : '挑组件，拼一个纸人'; $('wsRand').classList.toggle('hidden', cast); };
 function wsPreview() {
   const src = ws.group === 'cast' ? wsCastIcon(ws.cast) : figureIcon(ws.parts, 60), c = $('wsCanvas'), g = c.getContext('2d');
@@ -822,18 +823,18 @@ function wsPreview() {
 }
 function wsTabs() {
   const box = $('wsTabs'); box.innerHTML = '';
-  for (const G of [{ key: 'cast', name: '完整角色' }, ...GROUPS]) { const b = document.createElement('button'); b.textContent = G.name; if (G.key === ws.group) b.className = 'on'; b.onclick = () => { ws.group = G.key; wsMode(); wsTabs(); wsOpts(); wsPreview(); }; box.appendChild(b); }
+  for (const G of CAST.length ? [{ key: 'cast', name: '完整角色' }, ...GROUPS] : GROUPS) { const b = document.createElement('button'); b.textContent = G.name; if (G.key === ws.group) b.className = 'on'; b.onclick = () => { ws.group = G.key; wsMode(); wsTabs(); wsOpts(); wsPreview(); }; box.appendChild(b); }
 }
 function wsOpts() {
   const box = $('wsOpts'); box.innerHTML = '';
   if (ws.group === 'cast') {
     box.classList.remove('colors');
-    for (const [id, c] of Object.entries(CAST)) {
-      const d = document.createElement('div'); d.className = 'opt' + (ws.cast === id ? ' sel' : '');
-      const src = wsCastIcon(id), cv = document.createElement('canvas'); cv.width = 92; cv.height = 152;
+    for (const c of CAST) {
+      const d = document.createElement('div'); d.className = 'opt' + (ws.cast === c.id ? ' sel' : '');
+      const src = wsCastIcon(c.id), cv = document.createElement('canvas'); cv.width = 92; cv.height = 152;
       const s = Math.min(92 / src.width, 152 / src.height); cv.getContext('2d').drawImage(src, (92 - src.width * s) / 2, (152 - src.height * s) / 2, src.width * s, src.height * s);
       d.appendChild(cv); d.appendChild(document.createTextNode(c.name));
-      d.onclick = () => { ws.cast = id; wsOpts(); wsPreview(); }; box.appendChild(d);
+      d.onclick = () => { ws.cast = c.id; wsOpts(); wsPreview(); }; box.appendChild(d);
     }
     return;
   }
@@ -967,10 +968,10 @@ if (TEST) { $('ui').style.display = 'none'; H.setOpen(true); window.__ready = tr
     if (ws.edit) { const old = ws.edit, f = old.f; removeFigure(old); const nf = addFigure({ ...f, parts: { ...ws.parts } }, true); selectFig(nf); toast('已更新'); }
     else {
       if (state.figs.length >= 12) return toast('广场上的角色太多啦（最多 12 个），先删掉一个');
-      const cast = ws.group === 'cast' ? ws.cast : null, scale = cast ? CAST[cast].scale : 1, spot = figSpot(scale);
-      const id = state.figs.reduce((m, f) => Math.max(m, f.id), 0) + 1;
-      const f = cast
-        ? { id, cast, x: spot.x, z: spot.z, yaw: yawTo(spot.x, spot.z), scale }
+      const c = ws.group === 'cast' ? CAST_BY_ID[ws.cast] : null, scale = c ? c.scale : 1, spot = figSpot(scale);
+      const id = nextFigId();
+      const f = c
+        ? { id, cast: c.id, x: spot.x, z: spot.z, yaw: yawTo(spot.x, spot.z), scale }
         : { id, parts: { ...ws.parts }, x: spot.x, z: spot.z, yaw: yawTo(spot.x, spot.z), scale };
       state.figs.push(f); selectFig(addFigure(f, true)); toast('已放到广场，拖动可以移动');
     }

@@ -1,10 +1,11 @@
-// One 5.6-unit die cut, on the same 0.08 stock as the workshop figures.
+// cast/02-guest.js — 抱熊女孩: one 5.6-unit die cut, on the same 0.08 stock as the workshop figures.
 // Warm kraft for the two bears, indigo for the knit. Keep the mitt-sized
 // paws, cream buttons and sweater band readable from the 47° overview.
-import { drawnPiece, draw2 as D } from './lib/paperkit-2d.js';
+import { drawnPiece, draw2 as D } from '../lib/paperkit-2d.js';
+import { flatCharacter } from './_flat.js';
 
-export function winterGuest() {
-  return drawnPiece((g, ink) => {
+const piece = () =>
+  drawnPiece((g, ink) => {
     const skin = '#ffcfb2', wool = '#fff8ee', blue = '#60799a', navy = '#29334e';
     const hair = '#322534', curl = '#533644', fur = '#af6235', tan = '#d79253';
     const fill = (c, detail) => { g.fillStyle = ink(c, detail ? 'print' : 'layer'); };
@@ -75,4 +76,5 @@ export function winterGuest() {
     fill(wool); oval(-0.477,1.994,0.215,0.599,0.86); oval(0.789,2.006,0.18,0.45,-0.43);
     fill(skin); oval(-0.016,1.681,0.201,0.125,-0.28); oval(0.59,1.68,0.132,0.16,-0.24);
   }, { w: 3.2, h: 5.8, res: 96, name: 'winter guest' });
-}
+
+export default flatCharacter({ id: 'guest', name: '抱熊女孩', scale: 1.1, home: { x: -2.9, z: -3.65, yaw: 0.09 }, piece });
