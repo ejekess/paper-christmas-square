@@ -11,6 +11,8 @@ import { createHarness, MOODS } from './harness.js';
 import { FeltPianoPlayer } from './lib/paper-music.js';
 import { decorateTree, lightModes, starGlow, makeCelebration } from './festive.js';
 import CAST from './cast/index.js';   // every complete character: one file each in cast/, listed by build.mjs
+import { UPLOAD_MAX, UPLOAD_TEMPLATE, parseUpload, makeUpload, loadUploads, saveUploads } from './cast/_upload.js';   // characters uploaded in the workshop
+import { DRAWING_MAX, exportDrawing, drawingText } from './cast/_draw.js';   // a flat character as a drawing file: export it, upload it back
 import * as K from './pieces.js';
 import { ORNAMENTS, ORNAMENT_IDS, GROUND_KINDS, GIFT_KINDS, ornamentIcon } from './ornaments.js';
 import { GROUPS, DEFAULT_FIGURE, figurePiece, figureIcon } from './figure.js';
@@ -47,8 +49,13 @@ for (const rec of state.tree) if (rec.kind === 'star') rec.kind = 'ice';
 state.inv.topstar = state.topper ? 0 : (state.inv.topstar || state.hero >= 5) ? 1 : 0;
 state.hero = state.topper || state.inv.topstar ? 5 : state.hero ? 4 : 0;
 // The complete characters are workshop figures like any other. A first visit, and saves from before they were figures,
-// find the ones with a home position standing where they always stood.
-const CAST_BY_ID = Object.fromEntries(CAST.map((c) => [c.id, c]));
+// find the ones with a home position standing where they always stood. Characters uploaded in the workshop join the list too.
+const BUILTIN_IDS = new Set(CAST.map((c) => c.id));
+const CAST_BY_ID = Object.assign(Object.create(null), Object.fromEntries(CAST.map((c) => [c.id, c])));
+const addCast = (c) => { CAST.push(c); CAST_BY_ID[c.id] = c; };
+const removeCast = (id) => { const i = CAST.findIndex((c) => c.id === id); if (i >= 0) CAST.splice(i, 1); delete CAST_BY_ID[id]; };
+const uploads = loadUploads().filter((u) => !BUILTIN_IDS.has(u.id)).slice(0, UPLOAD_MAX);   // [{ id, name, scale, options }]
+for (const u of uploads) addCast(makeUpload(u));
 if (!Array.isArray(state.figs)) state.figs = [];
 state.figs = state.figs.filter((f) => !f.cast || CAST_BY_ID[f.cast]);   // a character whose file is gone takes its figures with it
 const nextFigId = () => state.figs.reduce((m, f) => Math.max(m, f.id), 0) + 1;
@@ -827,6 +834,7 @@ function wsTabs() {
 }
 function wsOpts() {
   const box = $('wsOpts'); box.innerHTML = '';
+  wsCastFoot();
   if (ws.group === 'cast') {
     box.classList.remove('colors');
     for (const c of CAST) {
@@ -834,6 +842,7 @@ function wsOpts() {
       const src = wsCastIcon(c.id), cv = document.createElement('canvas'); cv.width = 92; cv.height = 152;
       const s = Math.min(92 / src.width, 152 / src.height); cv.getContext('2d').drawImage(src, (92 - src.width * s) / 2, (152 - src.height * s) / 2, src.width * s, src.height * s);
       d.appendChild(cv); d.appendChild(document.createTextNode(c.name));
+      if (c.uploaded) { const t = document.createElement('i'); t.className = 'tag'; t.textContent = '自传'; d.appendChild(t); }
       d.onclick = () => { ws.cast = c.id; wsOpts(); wsPreview(); }; box.appendChild(d);
     }
     return;
@@ -864,6 +873,61 @@ function setWorkshop(on, fig = null) {
     $('wsGo').textContent = fig ? '保存修改' : '放到广场';
     wsMode(); wsTabs(); wsOpts(); wsPreview();
   }
+}
+
+// ---- characters uploaded by the visitor (cast/_upload.js): add or update from a .json file, delete with the figures standing on the square
+const wsCastSel = () => CAST_BY_ID[ws.cast];
+const wsCastFoot = () => { const cast = ws.group === 'cast', c = cast ? wsCastSel() : null; $('wsUp').classList.toggle('hidden', !cast); $('wsTpl').classList.toggle('hidden', !cast); $('wsDel').classList.toggle('hidden', !(c && c.uploaded)); $('wsExp').classList.toggle('hidden', !(c && c.flat)); };
+async function wsUpload(file) {
+  if (!file) return;
+  if (!/\.json$/i.test(file.name)) return toast('请上传 .json 角色文件');
+  if (file.size > DRAWING_MAX) return toast('文件太大（上限 256 KB）');
+  let r;
+  try { r = parseUpload(await file.text()); } catch (e) { return toast('文件读不出来'); }
+  if (r.error) return toast('文件不能用：' + r.error);
+  if (r.kind !== 'drawing' && file.size > 65536) return toast('文件太大（上限 64 KB）');
+  if (BUILTIN_IDS.has(r.id)) return toast(`id「${r.id}」是内置角色的，请换一个`);
+  const at = uploads.findIndex((u) => u.id === r.id);
+  if (at < 0 && uploads.length >= UPLOAD_MAX) return toast(`最多上传 ${UPLOAD_MAX} 个角色，先删掉一个`);
+  const c = makeUpload(r);
+  try { const [pts, paint] = c.icon(); ws.icons.set('cast:' + c.id, P2.printCard(pts, { pxPerUnit: 60, paint, seed: 7 }).canvas); } catch (e) { return toast('文件不能用：这个角色画不出来'); }
+  const next = uploads.slice(); if (at >= 0) next[at] = r; else next.push(r);
+  if (!saveUploads(next)) return toast('浏览器存不下这个角色，可能存储空间已满');
+  uploads.length = 0; uploads.push(...next);
+  if (at >= 0) {                              // the same id again: the figures on the square get the new drawing
+    removeCast(r.id);
+    for (const fig of figs.filter((g) => g.f.cast === r.id)) { const f = fig.f, up = fig.h.open > 0.5; removeFigure(fig); state.figs.push(f); addFigure(f, up); }
+  }
+  addCast(c);
+  ws.cast = c.id; wsOpts(); wsPreview();
+  toast(at >= 0 ? `已更新「${c.name}」` : `已添加「${c.name}」，可以放到广场了`);
+}
+async function wsDeleteCast() {
+  const c = wsCastSel(); if (!c || !c.uploaded) return;
+  const mine = figs.filter((g) => g.f.cast === c.id), n = mine.length;
+  if (!(await ask(`删除「${c.name}」这个角色？${n ? `广场上的 ${n} 个小人也会一起删掉。` : ''}`, '删除'))) return;
+  for (const fig of mine) removeFigure(fig);
+  removeCast(c.id); ws.icons.delete('cast:' + c.id);
+  const i = uploads.findIndex((u) => u.id === c.id); if (i >= 0) uploads.splice(i, 1);
+  saveUploads(uploads);
+  if (!wsCastSel()) ws.cast = CAST[0]?.id ?? null;
+  wsTabs(); wsOpts(); wsPreview(); renderTasks(); save();
+  toast(`已删除「${c.name}」`);
+}
+// a flat character -> a drawing file (shapes and colours, no code): upload it on any page to get the character back
+function wsExportCast() {
+  const c = wsCastSel(); if (!c || !c.flat) return;
+  let text;
+  try { text = drawingText(exportDrawing(c)); } catch (e) { return toast('这个角色导出不了：' + (e && e.message ? e.message : '画法里有不支持的操作')); }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = `${c.name}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast(`已导出「${c.name}」`);
+}
+function ask(text, yes = '确定') {             // a yes/no box in the page's own style
+  return new Promise((res) => {
+    $('askText').textContent = text; $('askYes').textContent = yes; $('ask').classList.remove('hidden');
+    const done = (v) => { $('ask').classList.add('hidden'); $('askYes').onclick = $('askNo').onclick = null; res(v); };
+    $('askYes').onclick = () => done(true); $('askNo').onclick = () => done(false);
+  });
 }
 
 // ------------------------------------------------------------------------------------------------ photo
@@ -977,6 +1041,11 @@ if (TEST) { $('ui').style.display = 'none'; H.setOpen(true); window.__ready = tr
     }
     setWorkshop(false); checkTasks(); save();
   };
+  $('wsUp').onclick = () => $('wsFile').click();
+  $('wsFile').onchange = () => { const f = $('wsFile').files[0]; $('wsFile').value = ''; wsUpload(f); };
+  $('wsTpl').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([UPLOAD_TEMPLATE], { type: 'application/json' })); a.download = '纸艺小人模板.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
+  $('wsDel').onclick = wsDeleteCast;
+  $('wsExp').onclick = wsExportCast;
   const turn = (d) => { const fig = selFig; if (!fig) return; fig.f.yaw += d; fig.h.group.rotation.y = fig.f.yaw; save(); };
   const resize = (d) => { const fig = selFig; if (!fig) return; fig.f.scale = clamp(+(fig.f.scale + d).toFixed(2), 0.6, fig.f.cast ? 2.4 : 1.6); fig.card.scale.setScalar(fig.f.scale); save(); };
   $('figL').onclick = () => turn(0.26); $('figR').onclick = () => turn(-0.26);
