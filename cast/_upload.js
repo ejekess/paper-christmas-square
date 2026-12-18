@@ -7,7 +7,7 @@ import { flatCharacter } from './_flat.js';
 import { personPiece } from './_person.js';
 import { parseDrawing, makeDrawing } from './_draw.js';
 
-export const UPLOAD_KEY = 'papercraft-diorama-uploads-v1';   // localStorage: the characters this browser uploaded
+export const UPLOAD_KEY = 'paper-christmas-square-uploads-v1';   // localStorage: the characters this browser uploaded
 export const UPLOAD_MAX = 12;
 export const UPLOAD_TEMPLATE = `{
   "说明": "改下面的值就行。颜色写成 #RRGGBB；用不到的字段可以删掉。hairStyle: tied / long / bob / bun；fringe: middle / side / bangs；topStyle: tee / shirt / sweater；bottomStyle: skirt / trousers；pose: down / chin。",

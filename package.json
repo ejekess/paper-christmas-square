@@ -1,7 +1,7 @@
 {
-  "name": "papercraft-diorama",
+  "name": "paper-christmas-square",
   "version": "1.0.0",
-  "description": "An interactive 3D papercraft diorama folded with code: procedural canvas-printed paper, three.js paper cards, a tiny workshop for paper characters, and a Christmas square to play in.",
+  "description": "An interactive 3D papercraft Christmas square folded with code: procedural canvas-printed paper, three.js paper cards, a tiny workshop for paper characters, and a playable Christmas night.",
   "license": "MIT",
   "author": "ejekess (https://github.com/ejekess)",
   "type": "module",

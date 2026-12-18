@@ -5,7 +5,7 @@
 //   3. play.html with that module inlined -> the single .html file
 //
 //   npm install                 once, to get esbuild
-//   npm run build               ->  dist/papercraft-diorama.html
+//   npm run build               ->  dist/paper-christmas-square.html
 //
 // Everything runs on this computer: serve the project folder (python -m http.server 8765, then open
 // http://localhost:8765/play.html) or open the built single-file page in a browser.
@@ -61,6 +61,6 @@ if (!html.includes(tag)) throw new Error('play.html: the module script tag was n
 html = html.replace(tag, () => `<script type="module">\n${js}</script>`);
 if (html.includes('importmap') || html.includes('src="./play.js"')) throw new Error('play.html: something is still referenced from outside');
 fs.mkdirSync(dist, { recursive: true });
-const file = path.join(dist, 'papercraft-diorama.html');
+const file = path.join(dist, 'paper-christmas-square.html');
 fs.writeFileSync(file, html);
 console.log(`${path.relative(root, file)}  ${(Buffer.byteLength(html) / 1024).toFixed(0)} KB`);

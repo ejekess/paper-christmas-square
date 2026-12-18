@@ -1,12 +1,12 @@
-# 纸艺圣诞广场 🎄 · papercraft-diorama
+# 纸艺圣诞广场 🎄 · paper-christmas-square
 
 > 一张可以玩的立体圣诞贺卡——用代码「折」出来的 3D 纸艺圣诞广场。
 >
-> 仓库 [`papercraft-diorama`](https://github.com/ejekess/papercraft-diorama) · 以 [MIT 协议](LICENSE) 开源
+> 仓库 [`paper-christmas-square`](https://github.com/ejekess/paper-christmas-square) · 以 [MIT 协议](LICENSE) 开源
 
-<p align="center">    
-  <img src="docs/preview-day.png" alt="纸艺圣诞广场 · 白天" width="49%">    
-  <img src="docs/preview-night.png" alt="纸艺圣诞广场 · 圣诞夜" width="49%">    
+<p align="center">      
+  <img src="docs/preview-day.png" alt="纸艺圣诞广场 · 白天" width="49%">      
+  <img src="docs/preview-night.png" alt="纸艺圣诞广场 · 圣诞夜" width="49%">      
 </p>
 
 <p align="center"><sub>白天 · 点开礼盒、挂满饰品 ／ 圣诞夜 · 灯串与暖光透过纸面</sub></p>
@@ -25,9 +25,9 @@
 - **合影模式**：点「合影」隐藏界面，摆好角度按快门，自动合成一张带纸质边框的圣诞合照。
 - **小任务 & 配乐**：边玩边完成 6 个小任务；可开启由 Web Audio 实时合成的纸声与铃铛配乐（同样没有音频素材文件）。
 
-<p align="center">    
-  <img src="docs/preview-workshop.png" alt="小人工坊" width="82%">    
-</p>    
+<p align="center">      
+  <img src="docs/preview-workshop.png" alt="小人工坊" width="82%">      
+</p>      
 <p align="center"><sub>小人工坊：选一个完整角色，或者自己拼一个纸人</sub></p>
 
 ## 本地运行
@@ -36,8 +36,8 @@
 
 ```bash
 # 0. 克隆仓库
-git clone https://github.com/ejekess/papercraft-diorama.git
-cd papercraft-diorama
+git clone https://github.com/ejekess/paper-christmas-square.git
+cd paper-christmas-square
 
 # 1. 安装构建依赖（只有一个 esbuild）
 npm install
@@ -49,9 +49,9 @@ npm run build
 python -m http.server 8765
 ```
 
-打开 <http://localhost:8765/play.html> 即可游玩；也可以直接打开构建产物 `dist/papercraft-diorama.html`。
+打开 <http://localhost:8765/play.html> 即可游玩；也可以直接打开构建产物 `dist/paper-christmas-square.html`。
 
-`npm run build` 生成的 `dist/papercraft-diorama.html` 是**单个 HTML 文件**（样式、脚本、three.js 全部内联），包含 `cast/` 里的全部角色。`node_modules/` 和 `dist/` 已写进 `.gitignore`，不随仓库提交。
+`npm run build` 生成的 `dist/paper-christmas-square.html` 是**单个 HTML 文件**（样式、脚本、three.js 全部内联），包含 `cast/` 里的全部角色。`node_modules/` 和 `dist/` 已写进 `.gitignore`，不随仓库提交。
 
 ## 为什么是纸艺风
 
@@ -100,15 +100,9 @@ python -m http.server 8765
 ## 隐私说明
 
 - 本项目是**纯静态前端**：没有后端、没有统计脚本、没有广告、没有第三方网络请求，不收集任何个人信息。
-- 工坊里上传或导出的角色 JSON 只保存在**当前浏览器**的 `localStorage`（键 `papercraft-diorama-uploads-v1`），游玩进度也存在本地（键 `papercraft-diorama-play-v1`），不会上传到任何地方；清除浏览器数据或点「重置」即可清空。
+- 工坊里上传或导出的角色 JSON 只保存在**当前浏览器**的 `localStorage`（键 `paper-christmas-square-uploads-v1`），游玩进度也存在本地（键 `paper-christmas-square-play-v1`），不会上传到任何地方；清除浏览器数据或点「重置」即可清空。
 - 角色 JSON 只作为画法数据解析（白名单方法、颜色与路径字符校验），不会执行任何代码。
 - 仓库源码、构建产物与示例资源中不包含任何密钥、账号、本机路径或联系方式。
-
-## 开源协议
-
-本项目以 [MIT License](LICENSE) 开源，版权归 [ejekess](https://github.com/ejekess) 所有（© 2026）。
-
-你可以自由地使用、复制、修改、合并、发布、分发、再许可甚至商业使用这里的代码与纸艺美术，唯一的条件是保留版权声明与许可声明（即 [`LICENSE`](LICENSE) 文件）。纸纹、卡片、角色与场景全部由代码程序化生成，欢迎拿去改成你自己的纸艺场景、写教程，或者放进你的项目里。
 
 ## 如果它让你开心了一下 ☕
 
@@ -120,16 +114,20 @@ python -m http.server 8765
 
 谢谢你看到这里，圣诞快乐。🎄
 
-<p align="center">    
-  <img src="docs/donate-wechat.jpg" alt="微信支付收款码" width="270">    
-  &nbsp;&nbsp;&nbsp;&nbsp;  
-  <img src="docs/donate-alipay.jpg" alt="支付宝收款码" width="270">    
+<p align="center">      
+  <img src="docs/donate-wechat.jpg" alt="微信支付收款码" width="270">      
+  \&nbsp;\&nbsp;\&nbsp;\&nbsp;    
+  <img src="docs/donate-alipay.jpg" alt="支付宝收款码" width="270">      
 </p>
 
 <p align="center"><sub>微信支付 ／ 支付宝（扫码即可，金额随意；若方便，备注一下你的 GitHub 昵称，我会打心底记着这份圣诞礼物）</sub></p>
 
+
+
+##
+
 ## 版权与致谢
 
-- 本项目的代码、纸艺美术、角色设计、文案与页面设计均为原创，© 2026 [ejekess](https://github.com/ejekess)，以 [MIT 协议](LICENSE) 开源。
+- 本项目的代码、纸艺美术、角色设计、文案与页面设计均为原创，© 2026 [ejekess](https://github.com/ejekess)，以 [MIT 协议](LICENSE) 开源。你可以自由地使用、复制、修改、合并、发布、分发、再许可甚至商业使用这里的代码与纸艺美术，唯一的条件是保留版权声明与许可声明（即 [`LICENSE`](LICENSE) 文件）。纸纹、卡片、角色与场景全部由代码程序化生成，欢迎拿去改成你自己的纸艺场景、写教程，或者放进你的项目里。
 - 3D 渲染基于 [three.js](https://threejs.org/)（MIT 许可，见 `vendor/three/LICENSE`）。
 - 感谢每一个愿意在本地把它跑起来、多停留几分钟、给它点 Star 或请我喝咖啡的人。

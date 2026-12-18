@@ -11,8 +11,8 @@
 
 1. 代码角色：复制 `_template.js` 为 `cast/你的名字.js`，改 `id`、`name`，在 `piece` 里画像。
 2. JSON 角色：把画法 `.json` 文件直接放进 `cast/`（可从工坊「导出角色」得到，格式见下）。
-3. `npm run build`，产物是 `dist/papercraft-diorama.html`。
-4. 本地查看：在仓库根目录运行 `python -m http.server 8765`，打开 `http://localhost:8765/play.html`；也可以直接打开 `dist/papercraft-diorama.html`。
+3. `npm run build`，产物是 `dist/paper-christmas-square.html`。
+4. 本地查看：在仓库根目录运行 `python -m http.server 8765`，打开 `http://localhost:8765/play.html`；也可以直接打开 `dist/paper-christmas-square.html`。
 
 文件名只决定工坊里的先后顺序，数字前缀（如 `05-`）可以排到前面。不用改 `play.js`、`play.html` 或其他文件。
 
@@ -44,7 +44,7 @@
 
 ## 上传格式（工坊里的「上传角色文件」）
 
-访客在页面里上传的是 `.json` 文件，只含数据、不含代码，页面用 `_person.js` 把它画成纸人。上限 64 KB，每个浏览器最多 12 个，存在浏览器的 localStorage 里（键 `papercraft-diorama-uploads-v1`）。
+访客在页面里上传的是 `.json` 文件，只含数据、不含代码，页面用 `_person.js` 把它画成纸人。上限 64 KB，每个浏览器最多 12 个，存在浏览器的 localStorage 里（键 `paper-christmas-square-uploads-v1`）。
 
 | 字段 | 必填 | 取值 |
 |---|---|---|
@@ -65,7 +65,7 @@
 
 平面角色（`flatCharacter` 写的角色，以及本目录直接放入的 `*.json` 角色）可以在工坊里点「导出角色」存成 `.json`。它不是代码，是画这个角色时每一步 Canvas 调用的记录，所以换一个浏览器、换一台机器、甚至换到没有这个角色源码的页面，上传同一个文件都能画出同样的纸片。多层立体纸模不是一个平面剪影，没有导出按钮。
 
-- 上限 256 KB，最多 6000 步，同样存在 `papercraft-diorama-uploads-v1`，最多 12 个。
+- 上限 256 KB，最多 6000 步，同样存在 `paper-christmas-square-uploads-v1`，最多 12 个。
 - 导入后走和内置角色一样的流程：选项、预览、放到广场、删除、刷新恢复都不变；`_draw.js` 重新追踪剪影并印刷，不执行任何代码。
 - `id` 同样不能和内置角色重复。所以在本页导出的角色不能按原 id 再导回同一个页面（会提示换一个 id），但放到 `cast/` 里打包进页面后，它就是内置角色了。
 - 上限 256 KB 是 JSON 文本大小；颜色只接受 `#RGB` / `#RRGGBB` / `rgba()` 这类写法，路径只接受 SVG path 字符，出现别的字符整份文件被拒。
