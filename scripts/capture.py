@@ -6,7 +6,7 @@ standing cards in frame, the slowest prints, the hero's card-clipping check and 
 on a page error, a clipping hero, a walk that does not arrive or a video whose frames do not add up.
 
     python scripts/capture.py <project folder> [shots ...]
-                              [--page index.html] [--out frames] [--size 1600x900] [--ss 1]
+                              [--page play.html] [--out frames] [--size 1600x900] [--ss 1]
                               [--safe all|meta|tiktok|shorts] [--hook __papercraft]
                               [--audio] [--loop] [--paper-ratio 18] [--lufs -16] [--paper-gain 0]
                               [--paper-wav PATH] [--music-wav PATH]
@@ -542,7 +542,7 @@ def main():
         pass
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('project'); ap.add_argument('shots', nargs='*')
-    ap.add_argument('--page', default='index.html'); ap.add_argument('--out', default='frames')
+    ap.add_argument('--page', default='play.html'); ap.add_argument('--out', default='frames')
     ap.add_argument('--size', default='1600x900'); ap.add_argument('--ss', default='1')
     ap.add_argument('--safe', default=None, help='outline a vertical platform safe area: all | meta | tiktok | shorts')
     ap.add_argument('--hook', default='__papercraft', help='global window hook name (default: __papercraft)')

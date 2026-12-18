@@ -1,5 +1,5 @@
-// pieces.js — 共享纸件库：调色板、绘图辅助、包装纸、纸艺主角、盒中盒、告示牌、圣诞树、广场角色。
-// 由 scene.js（影片版）机械拆分而来，影片页与交互页共用；影片时间线与交互逻辑都不写在这里。
+// pieces.js — 共享纸件库：调色板、绘图辅助、包装纸、盒中盒、告示牌、圣诞树、广场角色。
+// 交互页和小人工坊共用的纸件与绘图辅助；影片时间线与交互逻辑都不写在这里。
 import * as THREE from 'three';
 import * as P2 from './lib/paperkit-2d.js';
 import { makeCard, prismFold, boxFold, hinge } from './lib/paperkit-3d.js';
@@ -22,7 +22,7 @@ export const C = {
   ginger: '#b06f42', gingerDark: '#7a4626',
 };
 
-export const TREE = { x: -4.2, z: -10.5 }, GUEST = { x: 0.6, z: -4.8 }, GIFT = { x: 3.9, z: -3.6 };
+export const TREE = { x: -4.2, z: -10.5 }, GIFT = { x: 3.9, z: -3.6 };
 export const HOUSE = { x: 16, z: -15.5, yaw: -0.4 }, GATE = { x: 4, z: -25 };
 export const PATH = P2.pathLine([[13, 13], [10, 6.5], [6.2, 1.8], [2.6, -1.4], [-1.2, -5.6]], { step: 0.5 });
 

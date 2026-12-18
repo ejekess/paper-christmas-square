@@ -17,7 +17,7 @@ import * as K from './pieces.js';
 import { ORNAMENTS, ORNAMENT_IDS, GROUND_KINDS, GIFT_KINDS, ornamentIcon } from './ornaments.js';
 import { GROUPS, DEFAULT_FIGURE, figurePiece, figureIcon } from './figure.js';
 
-const { PI, TAU, rng, mix, rgba, D, C, TREE, GUEST, GIFT, HOUSE, GATE, PATH, lerp, pathOf, fillPoly, circ, roundPoly, starPts, bowAt, sparkle, grain, pattern, wrapPaint, lidPaint, bowPiece, buildHeroGift, bannerPiece, treeGeom, pinePiece, pinkTreePiece, canePiece, lanternPiece, snowmanPiece, bushPiece, driftPiece, rockPiece, fencePiece, reindeerPiece, bunnyPiece, nutcrackerPiece, trainPiece, sledPiece, archGatePiece, gingerbreadHouse, starPiece } = K;
+const { PI, TAU, rng, mix, rgba, D, C, TREE, GIFT, HOUSE, GATE, PATH, lerp, pathOf, fillPoly, circ, roundPoly, starPts, bowAt, sparkle, grain, pattern, wrapPaint, lidPaint, bowPiece, buildHeroGift, bannerPiece, treeGeom, pinePiece, pinkTreePiece, canePiece, lanternPiece, snowmanPiece, bushPiece, driftPiece, rockPiece, fencePiece, reindeerPiece, bunnyPiece, nutcrackerPiece, trainPiece, sledPiece, archGatePiece, gingerbreadHouse, starPiece } = K;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const $ = (id) => document.getElementById(id);
 
@@ -113,9 +113,6 @@ H.printGround((t) => {
     torn(st.map(([px, pz]) => [px + 0.1, pz + 0.14]), 'rgba(126,132,186,0.28)', 'rgba(126,132,186,0)');
     torn(st, C.stone);
   }
-  // 主角's little footprints from the path to her place
-  g.fillStyle = 'rgba(140,146,196,0.5)';
-  for (let k = 0; k < 7; k++) { const u = k / 6, x = lerp(3.4, 1.3, u) + (k % 2 ? 0.2 : -0.2), z = lerp(-1.6, -3.4, u); g.beginPath(); g.ellipse(X(x), Z(z), 0.2 * ppu, 0.13 * ppu, 0.6, 0, TAU); g.fill(); }
   drifts((px, py) => { g.fillStyle = 'rgba(255,255,255,0.95)'; g.beginPath(); g.arc(px, py, 0.05 * ppu, 0, TAU); g.fill(); }, { n: 2600, inside: 0.5 });
 }, { ppu: 22 });
 
@@ -218,7 +215,7 @@ if (TEST) {
     fence: P(...fencePiece(), { label: '栅栏' }), reindeer: P(...reindeerPiece(), { label: '驯鹿' }), bunny: P(...bunnyPiece(), { label: '兔子' }),
   };
   // keep-out discs: the tree, the house, the gate, the big gift, the cast (wherever a character stands on a first visit); `taken` grows as pieces are placed
-  const keep = [[TREE.x, TREE.z, 7.4], [GUEST.x + 1.7, GUEST.z + 0.4, 5.0], [HOUSE.x, HOUSE.z, 6.2], [GATE.x, GATE.z, 5], [9.8, -7.8, 2.6], [-14.6, -7.6, 4.4], [GIFT.x, GIFT.z, 3.6]];
+  const keep = [[TREE.x, TREE.z, 7.4], [HOUSE.x, HOUSE.z, 6.2], [GATE.x, GATE.z, 5], [9.8, -7.8, 2.6], [-14.6, -7.6, 4.4], [GIFT.x, GIFT.z, 3.6]];
   for (const c of CAST) if (c.home) keep.push([c.home.x, c.home.z, 1.8]);
   for (const d of GIFT_DEFS) keep.push([d.x, d.z, d.w / 2 + 1.1]);
   free = (x, z, r, pathR = 1.7) => keep.every(([a, b, c]) => Math.hypot(x - a, z - b) > c + r) && PATH.dist(x, z) > pathR + r && taken.every(([a, b, c]) => Math.hypot(x - a, z - b) > r + c);
@@ -275,7 +272,7 @@ if (TEST) {
     }
   });
 
-  // fill: mid pieces on a jittered grid, low pieces between them; never on the path, the tree, the house or in front of 主角
+  // fill: mid pieces on a jittered grid, low pieces between them; never on the path, the tree, the house or in front of a character
   const fr = rng(77), pick = (arr) => arr[Math.floor(fr() * arr.length)];
   for (let gz = -39; gz <= 7; gz += 6.2) for (let gx = -46; gx <= 46; gx += 6.2) {
     const x = gx + (fr() - 0.5) * 4.4, z = gz + (fr() - 0.5) * 4.4, k = fr();
@@ -474,7 +471,7 @@ function checkTasks() {
   }
   if (changed && TASKS.every((t) => state.done[t.id]) && !state.done.all) {
     state.done.all = 1; toast('全部完成！圣诞快乐'); state.eve = false; state.night = true; syncEve();
-    if (confetti) for (const [x, z] of [[TREE.x, TREE.z + 3], [GUEST.x, GUEST.z], [GIFT.x, GIFT.z]]) confetti.spawn([x, 7, z], { count: 20, speed: [0.8, 1.8], upBoost: 1.7, scale: 1, life: [1.3, 2.2] });
+    if (confetti) for (const [x, z] of [[TREE.x, TREE.z + 3], [GIFT.x, GIFT.z]]) confetti.spawn([x, 7, z], { count: 20, speed: [0.8, 1.8], upBoost: 1.7, scale: 1, life: [1.3, 2.2] });
   }
   if (changed) { renderTasks(); save(); }
 }
@@ -1071,7 +1068,7 @@ if (TEST) { $('ui').style.display = 'none'; H.setOpen(true); window.__ready = tr
     for (const rec of hung) if (ORNAMENTS[rec.kind] && treeMeshes[rec.k]) placeOnTree(rec.kind, rec, true);
     if (state.topper) { topH.group.visible = true; topH.reset(1); }
   } else {
-    // first visit: the page lies flat; the tree and 主角 stand up first so the goal is in view
+    // first visit: the page lies flat; the tree and the characters stand up first so the goal is in view
     H.fold(treeHs[0], true, 0.9); H.fold(treeHs[1], true, 0.9);
     figs.forEach((fig, i) => H.fold(fig.h, true, 1.4 + i * 0.15));
     H.fold(hero.h, true, 1.65);

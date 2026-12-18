@@ -2,14 +2,14 @@
 
 > 一张可以玩的立体圣诞贺卡——用代码「折」出来的 3D 纸艺圣诞广场。
 
-<p align="center">
-  <img src="docs/preview-day.png" alt="纸艺圣诞广场 · 白天" width="49%">
-  <img src="docs/preview-night.png" alt="纸艺圣诞广场 · 圣诞夜" width="49%">
+<p align="center">    
+  <img src="docs/preview-day.png" alt="纸艺圣诞广场 · 白天" width="49%">    
+  <img src="docs/preview-night.png" alt="纸艺圣诞广场 · 圣诞夜" width="49%">    
 </p>
 
 <p align="center"><sub>白天 · 点开礼盒、挂满饰品 ／ 圣诞夜 · 灯串与暖光透过纸面</sub></p>
 
-一个打开网页就能玩的圣诞互动小场景：整座广场用 Canvas 2D 程序化生成纸纹与印刷，再由 three.js 搭成立体纸模——没有用一张现成图片素材。点一下，平躺的纸片会立起来；拆开礼盒能找到唯一的树顶星；雪地里散落着小饰品，拖上树挂好；入夜还能切换三种灯光；最后去工坊捏一个纸人，和抱兔女孩一起拍张圣诞合影。
+一个纯静态的纸艺圣诞互动小场景，在本地构建后就能在浏览器里游玩：整座广场用 Canvas 2D 程序化生成纸纹与印刷，再由 three.js 搭成立体纸模——没有用一张现成图片素材。点一下，平躺的纸片会立起来；拆开礼盒能找到唯一的树顶星；雪地里散落着小饰品，拖上树挂好；入夜还能切换三种灯光；最后去工坊捏一个纸人，和抱兔女孩一起拍张圣诞合影。
 
 ## 能玩什么
 
@@ -23,14 +23,14 @@
 - **合影模式**：点「合影」隐藏界面，摆好角度按快门，自动合成一张带纸质边框的圣诞合照。
 - **小任务 & 配乐**：边玩边完成 6 个小任务；可开启由 Web Audio 实时合成的纸声与铃铛配乐（同样没有音频素材文件）。
 
-<p align="center">
-  <img src="docs/preview-workshop.png" alt="小人工坊" width="82%">
-</p>
+<p align="center">    
+  <img src="docs/preview-workshop.png" alt="小人工坊" width="82%">    
+</p>    
 <p align="center"><sub>小人工坊：选一个完整角色，或者自己拼一个纸人</sub></p>
 
-## 快速开始
+## 本地运行
 
-需要 Node.js 20+（用于构建）和一个支持 WebGL 2 的现代浏览器。
+本项目不在线托管，需要克隆到自己的电脑上构建和运行。只需要 Node.js 20+（用于构建）和一个支持 WebGL 2 的现代浏览器，不需要后端，构建后的页面也不依赖网络。
 
 ```bash
 # 1. 安装构建依赖（只有一个 esbuild）
@@ -43,18 +43,9 @@ npm run build
 python -m http.server 8765
 ```
 
-打开 <http://localhost:8765/play.html> 即可游玩。
+打开 <http://localhost:8765/play.html> 即可游玩；也可以直接打开构建产物 `dist/paper-christmas-play.html`。
 
-构建产物：
-
-| 命令 | 产物 | 说明 |
-|---|---|---|
-| `npm run build` | `dist/paper-christmas-play.html` | 本地版，包含 `cast/` 里的全部角色 |
-| `npm run build -- --online` | `dist/online/paper-christmas-play.html` | 在线版，按 `build.mjs` 里的 `ONLINE_SKIP` 排除指定角色 |
-
-产物是**单个 HTML 文件**（样式、脚本、three.js 全部内联），丢到任意静态托管（GitHub Pages、Vercel、Netlify、自己的服务器）就能在线玩。`node_modules/` 和 `dist/` 已写进 `.gitignore`，不随仓库提交；若要部署到 GitHub Pages，先 `npm run build`，再把生成的单文件发布出去即可。
-
-> 仓库根目录的 `index.html` + `scene.js` 是早期 纸艺主角 纸艺短片《平安夜的纸艺广场》的影片场景页；本文介绍的互动版入口是 `play.html`。
+`npm run build` 生成的 `dist/paper-christmas-play.html` 是**单个 HTML 文件**（样式、脚本、three.js 全部内联），包含 `cast/` 里的全部角色。`node_modules/` 和 `dist/` 已写进 `.gitignore`，不随仓库提交。
 
 ## 为什么是纸艺风
 
@@ -62,7 +53,7 @@ python -m http.server 8765
 
 - **圣诞的仪式感从纸开始**：贺卡、礼物包装纸、一打开就弹起来的立体圣诞卡、窗花、倒数日历、纸拉花……最经典的圣诞记忆全是纸做的。
 - **纸的手作温度，就是圣诞的心意**：厚度、毛边、叠层阴影、印刷纹理，像真的一张张剪下来折起来的，比塑料高光更有诚意。
-- **立体贺卡的开合，天然适配互动**：纸片从平躺到「点一下全部立起」，就像把一张立体贺卡在观众面前缓缓打开。
+- **立体贺卡的开合，天然适配互动**：纸片从平躺到「点一下全部立起」，就像把一张立体贺卡缓缓打开。
 - **纸会透光，最适合圣诞夜的灯**：灯串、蜡烛、灯笼的光透过纸面散开一圈柔光，像灯笼纸与窗纸。
 - **微缩纸模型 = 桌上的圣诞村庄**：移轴镜头下像摆在桌上的一件雪景摆件，安静、干净、治愈。
 
@@ -70,7 +61,7 @@ python -m http.server 8765
 
 ```
 .
-├─ play.html / play.js      互动版入口与主逻辑（玩法、工坊、合影、任务）
+├─ play.html / play.js      入口与主逻辑（玩法、工坊、合影、任务）
 ├─ festive.js               圣诞树灯串、饰品光晕、灯光模式
 ├─ ornaments.js             圣诞树饰品纸卡（每个饰品一张剪纸卡）
 ├─ pieces.js                共享纸件库（调色板、包装纸、圣诞树、场景纸件）
@@ -79,11 +70,8 @@ python -m http.server 8765
 ├─ cast/                    完整角色：抱兔女孩（05-bunny.json）与上传/导出格式
 ├─ lib/                     基础库：程序纸纹、3D 纸卡、纸声、纸音、运动、后期
 ├─ vendor/three/            three.js（MIT，附 LICENSE）
-├─ scripts/                 离线工具：录制截图、清晰度策略测试等（Playwright + ffmpeg）
-├─ frames/                  演示用的截图与录屏素材
+├─ scripts/                 离线工具：录制截图、清晰度策略测试等（Playwright + ffmpeg，可选）
 ├─ docs/                    README 图片与收款码
-├─ scene.js / index.html    早期影片页：纸艺主角 纸艺短片场景
-├─ film/paper.js            影片页用的 纸艺主角 纸模
 ├─ build.mjs                单文件打包脚本（esbuild）
 └─ cast/README.md           角色文件格式、自定义角色与 JSON 画法文件说明
 ```
@@ -100,36 +88,35 @@ python -m http.server 8765
 - **Canvas 2D 程序化纸艺**：纸纹、撕边、印刷、剪影描边与光晕贴图全部实时生成（`lib/paperkit-2d.js`）
 - **Web Audio API**：纸片翻动、弹起、脚步声与配乐均为实时合成（`lib/paper-sound.js`、`lib/paper-music.js`）
 - **esbuild**：把源码、角色与 three.js 打成单个离线可用的 HTML（`build.mjs`）
-- **Python（可选）**：`scripts/` 里用 Playwright 做自动截图/录制，ffmpeg 合成演示视频
+- **Python（可选）**：`scripts/` 里用 Playwright 做自动截图，ffmpeg 录制演示视频
 
 ## 隐私说明
 
 - 本项目是**纯静态前端**：没有后端、没有统计脚本、没有广告、没有第三方网络请求，不收集任何个人信息。
-- 工坊里上传或导出的角色 JSON 只保存在**当前浏览器**的 `localStorage`（键 `paper-christmas-uploads-v1`），不会上传到任何地方；清除浏览器数据或点「重置」即可清空。
+- 工坊里上传或导出的角色 JSON 只保存在**当前浏览器**的 `localStorage`（键 `paper-christmas-uploads-v1`），游玩进度也存在本地（键 `paper-christmas-play-v1`），不会上传到任何地方；清除浏览器数据或点「重置」即可清空。
 - 角色 JSON 只作为画法数据解析（白名单方法、颜色与路径字符校验），不会执行任何代码。
 - 仓库源码、构建产物与示例资源中不包含任何密钥、账号、本机路径或联系方式。
 
 ## 如果它让你开心了一下 ☕
 
-这个项目是我在工作之余一点一点「折」出来的。从纸的纹理、卡片的厚度和毛边，到灯串亮起时透过纸面的柔光，再到工坊里每一个能捏出来的小人，我都反复调了很多遍。它没有广告、没有付费墙，也不收集你的任何信息，打开网页就能完整地玩。
+这个项目是我在工作之余一点一点「折」出来的。从纸的纹理、卡片的厚度和毛边，到灯串亮起时透过纸面的柔光，再到工坊里每一个能捏出来的小人，我都反复调了很多遍。它没有广告、没有付费墙，也不收集你的任何信息，克隆到本地构建后就能完整地玩。
 
-如果你在这里停留了几分钟，被这棵纸圣诞树治愈到，或者已经把它当成今年送给自己、送给朋友的一份小礼物——愿意请我喝一杯咖啡的话，我会真的、真的很开心。
+如果你把它跑了起来，在里面停留了几分钟，被这棵纸圣诞树治愈到，或者已经把它当成今年送给自己、送给朋友的一份小礼物、给对象的一个惊喜——愿意请我喝一杯咖啡的话，我会真的、真的很开心。
 
-你的这份支持，会变成我继续把下一个作品做下去的动力，也会让我知道，这些认真折腾的小细节真的被人看见了。金额随意，几块钱就够我高兴一整天；不方便也完全没关系，你能来玩、愿意分享给身边的朋友，或者顺手点一个 Star，对我来说就已经是最好的支持了。
+你的这份支持，会变成我继续把下一个作品做下去的动力，也会让我知道，这些认真折腾的小细节真的被人看见了。金额随意，几块钱就够我高兴一整天；不方便也完全没关系，你能来玩、愿意把它分享给身边的朋友，或者顺手点一个 Star，对我来说就已经是最好的支持了。
 
 谢谢你看到这里，圣诞快乐。🎄
 
-<p align="center">
-  <img src="docs/donate-wechat.jpg" alt="微信支付收款码" width="270">
-  &nbsp;&nbsp;&nbsp;&nbsp;
-  <img src="docs/donate-alipay.jpg" alt="支付宝收款码" width="270">
+<p align="center">    
+  <img src="docs/donate-wechat.jpg" alt="微信支付收款码" width="270">    
+  &nbsp;&nbsp;&nbsp;&nbsp;  
+  <img src="docs/donate-alipay.jpg" alt="支付宝收款码" width="270">    
 </p>
 
 <p align="center"><sub>微信支付 ／ 支付宝（扫码即可，金额随意；若方便，备注一下你的 GitHub 昵称，我会打心底记着这份圣诞礼物）</sub></p>
 
 ## 版权与致谢
 
-- 本项目的代码、纸艺美术、文案与页面设计均为原创，© 2026 作者。仓库未附带开源许可证，欢迎阅读学习与分享作品链接；未经许可，请勿将代码或美术素材用于商业项目、二次售卖或去掉署名后重新发布。
+- 本项目的代码、纸艺美术、角色设计、文案与页面设计均为原创，© 2026 作者。仓库未附带开源许可证，欢迎阅读学习与分享作品链接；未经许可，请勿将代码或美术素材用于商业项目、二次售卖或去掉署名后重新发布。
 - 3D 渲染基于 [three.js](https://threejs.org/)（MIT 许可，见 `vendor/three/LICENSE`）。
-- 仓库中的早期影片页（`index.html` / `scene.js` / `film/paper.js`）是 纸艺主角 同人纸艺短片场景，纸艺主角 相关商标与角色权利归原作者（original author）所有，仅作学习交流展示，不作商业用途；如权利人提出异议，会立即移除相关内容。
-- 感谢每一个愿意在网页里多停留几分钟的人。
+- 感谢每一个愿意在本地把它跑起来、多停留几分钟的人。
