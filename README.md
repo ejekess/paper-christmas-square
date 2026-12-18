@@ -1,6 +1,8 @@
-# 纸艺圣诞广场 🎄
+# 纸艺圣诞广场 🎄 · papercraft-diorama
 
 > 一张可以玩的立体圣诞贺卡——用代码「折」出来的 3D 纸艺圣诞广场。
+>
+> 仓库 [`papercraft-diorama`](https://github.com/ejekess/papercraft-diorama) · 以 [MIT 协议](LICENSE) 开源
 
 <p align="center">    
   <img src="docs/preview-day.png" alt="纸艺圣诞广场 · 白天" width="49%">    
@@ -33,6 +35,10 @@
 本项目不在线托管，需要克隆到自己的电脑上构建和运行。只需要 Node.js 20+（用于构建）和一个支持 WebGL 2 的现代浏览器，不需要后端，构建后的页面也不依赖网络。
 
 ```bash
+# 0. 克隆仓库
+git clone https://github.com/ejekess/papercraft-diorama.git
+cd papercraft-diorama
+
 # 1. 安装构建依赖（只有一个 esbuild）
 npm install
 
@@ -43,9 +49,9 @@ npm run build
 python -m http.server 8765
 ```
 
-打开 <http://localhost:8765/play.html> 即可游玩；也可以直接打开构建产物 `dist/paper-christmas-play.html`。
+打开 <http://localhost:8765/play.html> 即可游玩；也可以直接打开构建产物 `dist/papercraft-diorama.html`。
 
-`npm run build` 生成的 `dist/paper-christmas-play.html` 是**单个 HTML 文件**（样式、脚本、three.js 全部内联），包含 `cast/` 里的全部角色。`node_modules/` 和 `dist/` 已写进 `.gitignore`，不随仓库提交。
+`npm run build` 生成的 `dist/papercraft-diorama.html` 是**单个 HTML 文件**（样式、脚本、three.js 全部内联），包含 `cast/` 里的全部角色。`node_modules/` 和 `dist/` 已写进 `.gitignore`，不随仓库提交。
 
 ## 为什么是纸艺风
 
@@ -73,6 +79,7 @@ python -m http.server 8765
 ├─ scripts/                 离线工具：录制截图、清晰度策略测试等（Playwright + ffmpeg，可选）
 ├─ docs/                    README 图片与收款码
 ├─ build.mjs                单文件打包脚本（esbuild）
+├─ LICENSE                  MIT 开源协议
 └─ cast/README.md           角色文件格式、自定义角色与 JSON 画法文件说明
 ```
 
@@ -93,9 +100,15 @@ python -m http.server 8765
 ## 隐私说明
 
 - 本项目是**纯静态前端**：没有后端、没有统计脚本、没有广告、没有第三方网络请求，不收集任何个人信息。
-- 工坊里上传或导出的角色 JSON 只保存在**当前浏览器**的 `localStorage`（键 `paper-christmas-uploads-v1`），游玩进度也存在本地（键 `paper-christmas-play-v1`），不会上传到任何地方；清除浏览器数据或点「重置」即可清空。
+- 工坊里上传或导出的角色 JSON 只保存在**当前浏览器**的 `localStorage`（键 `papercraft-diorama-uploads-v1`），游玩进度也存在本地（键 `papercraft-diorama-play-v1`），不会上传到任何地方；清除浏览器数据或点「重置」即可清空。
 - 角色 JSON 只作为画法数据解析（白名单方法、颜色与路径字符校验），不会执行任何代码。
 - 仓库源码、构建产物与示例资源中不包含任何密钥、账号、本机路径或联系方式。
+
+## 开源协议
+
+本项目以 [MIT License](LICENSE) 开源，版权归 [ejekess](https://github.com/ejekess) 所有（© 2026）。
+
+你可以自由地使用、复制、修改、合并、发布、分发、再许可甚至商业使用这里的代码与纸艺美术，唯一的条件是保留版权声明与许可声明（即 [`LICENSE`](LICENSE) 文件）。纸纹、卡片、角色与场景全部由代码程序化生成，欢迎拿去改成你自己的纸艺场景、写教程，或者放进你的项目里。
 
 ## 如果它让你开心了一下 ☕
 
@@ -103,7 +116,7 @@ python -m http.server 8765
 
 如果你把它跑了起来，在里面停留了几分钟，被这棵纸圣诞树治愈到，或者已经把它当成今年送给自己、送给朋友的一份小礼物、给对象的一个惊喜——愿意请我喝一杯咖啡的话，我会真的、真的很开心。
 
-你的这份支持，会变成我继续把下一个作品做下去的动力，也会让我知道，这些认真折腾的小细节真的被人看见了。金额随意，几块钱就够我高兴一整天；不方便也完全没关系，你能来玩、愿意把它分享给身边的朋友，或者顺手点一个 Star，对我来说就已经是最好的支持了。
+你的这份支持，会变成我继续把下一个作品做下去的动力，也会让我知道，这些认真折腾的小细节真的被人看见了。金额随意，几块钱就够我高兴一整天；不方便也完全没关系——项目已经以 MIT 协议开源，打赏纯属自愿，不影响你使用、修改和分享它的任何权利；你能来玩、愿意把它分享给身边的朋友，或者顺手点一个 Star，对我来说就已经是最好的支持了。
 
 谢谢你看到这里，圣诞快乐。🎄
 
@@ -117,6 +130,6 @@ python -m http.server 8765
 
 ## 版权与致谢
 
-- 本项目的代码、纸艺美术、角色设计、文案与页面设计均为原创，© 2026 作者。仓库未附带开源许可证，欢迎阅读学习与分享作品链接；未经许可，请勿将代码或美术素材用于商业项目、二次售卖或去掉署名后重新发布。
+- 本项目的代码、纸艺美术、角色设计、文案与页面设计均为原创，© 2026 [ejekess](https://github.com/ejekess)，以 [MIT 协议](LICENSE) 开源。
 - 3D 渲染基于 [three.js](https://threejs.org/)（MIT 许可，见 `vendor/three/LICENSE`）。
-- 感谢每一个愿意在本地把它跑起来、多停留几分钟的人。
+- 感谢每一个愿意在本地把它跑起来、多停留几分钟、给它点 Star 或请我喝咖啡的人。

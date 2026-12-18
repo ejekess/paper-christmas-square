@@ -39,7 +39,7 @@ const TEST = flags.TEST;
 const yawTo = (x, z, off = 0) => Math.atan2(H.camera.position.x - x, H.camera.position.z - z) + off;
 
 // ------------------------------------------------------------------------------------------------ saved progress
-const SAVE_KEY = 'paper-christmas-play-v1';
+const SAVE_KEY = 'papercraft-diorama-play-v1';
 const state = { inv: {}, tree: [], taken: {}, gifts: {}, hero: 0, night: false, lights: 0, figs: [], topper: false, eve: false, tasks: { raised: 0, gifts: 0, photos: 0 }, done: {}, cam: null, music: false, helped: false };
 let hasSave = false;
 try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s && s.v === 1) { Object.assign(state, s); hasSave = true; } } catch (e) { /* no save yet */ }
