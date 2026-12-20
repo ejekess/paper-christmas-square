@@ -34,7 +34,10 @@ jobs:
       # GitHub Pages serves /index.html; the build writes dist/paper-christmas-square.html
       - run: cp dist/paper-christmas-square.html dist/index.html
 
+      # enablement: create the Pages site on the first run instead of waiting for Settings > Pages
       - uses: actions/configure-pages@v5
+        with:
+          enablement: true
 
       - uses: actions/upload-pages-artifact@v3
         with:
